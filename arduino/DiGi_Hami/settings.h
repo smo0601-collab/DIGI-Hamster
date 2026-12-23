@@ -31,6 +31,8 @@ struct Settings {
   uint8_t nightDim = 15;               // % beim Dimmen
   String nightGif = "hami_schlaeft.gif";
   String tz = "CET-1CEST,M3.5.0,M10.5.0/3";
+  bool season = true;                  // Feiertags-Animationen nur zur passenden Zeit
+  uint8_t spiMhz = 0;                  // Display-Takt: 0 = Standard (config.h), sonst 40/80 MHz
   uint8_t txPower = 0;                 // WLAN-Sendeleistung in 0,25 dBm; 0 = Standard (config.h)
   // WLAN (getrennt gespeichert, wird nie per API ausgegeben)
   String wifiSsid;

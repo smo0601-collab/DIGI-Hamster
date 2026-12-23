@@ -59,6 +59,9 @@ class LGFX : public lgfx::LGFX_Device {
 #endif
     setPanel(&_panel);
   }
+
+  // SPI-Takt zur Laufzeit aendern (wirkt ab der naechsten Uebertragung)
+  void setSpiClock(uint32_t hz) { _bus.setClock(hz); }
 };
 
 extern LGFX tft;

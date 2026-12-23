@@ -93,6 +93,9 @@ section[role=tabpanel].show{display:block}
 .opts{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin-top:12px;font-size:.9rem}
 .meter{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;margin-top:6px}
 .meter i{display:block;height:100%;background:var(--fur);width:0;transition:width .3s}
+.note{background:var(--panel);border-left:4px solid var(--bad);border-radius:var(--rad);padding:14px 18px;margin-bottom:12px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.log{margin:10px 0 0;padding-left:20px}.log li{margin:3px 0}
 .jobs{margin-top:10px;display:grid;gap:6px}
 .job{font-size:.9rem;display:flex;justify-content:space-between;gap:10px}
 .job .err{color:var(--bad)}
@@ -195,6 +198,7 @@ footer{text-align:center;color:var(--mute);font-size:.8rem;margin-top:28px}
     </div>
   </nav>
 
+  <div class="note hide" id="crashNote"></div>
   <!-- ===================== Animationen ===================== -->
   <section role="tabpanel" id="t-gifs" class="show" aria-labelledby="tab-gifs">
     <div class="block">
@@ -218,6 +222,11 @@ footer{text-align:center;color:var(--mute);font-size:.8rem;margin-top:28px}
     </div>
     <div class="grid" id="grid" aria-live="polite"></div>
     <p class="mute small" style="margin-top:22px">Tippe auf ein Bild, um es sofort abzuspielen. Die Häkchen-Taste nimmt eine Animation in die Playlist auf oder heraus.</p>
+    <div class="block">
+      <div class="head"><h2>Mehr Animationen</h2><button class="btn" id="galBtn">Galerie öffnen</button></div>
+      <p class="mute small">Weitere Hamster aus dem GitHub-Projekt, mit einem Tipp installiert. Dein Handy oder PC braucht dafür Internet.</p>
+      <div class="grid" id="gal"></div>
+    </div>
   </section>
 
   <!-- ===================== Wiedergabe ===================== -->
@@ -247,6 +256,11 @@ footer{text-align:center;color:var(--mute);font-size:.8rem;margin-top:28px}
         <span class="hint">Gewechselt wird immer am Ende eines Durchlaufs.</span>
       </div>
       <div class="field">
+        <label for="season">Feiertage beachten</label>
+        <label class="switch"><input type="checkbox" id="season"><span></span></label>
+        <span class="hint">Halloween-, Weihnachts- und Silvester-Animationen laufen in der Playlist nur zur passenden Zeit.</span>
+      </div>
+      <div class="field">
         <label for="speed">Tempo</label><span class="val" id="speedVal"></span>
         <input type="range" id="speed" min="25" max="300" step="5">
       </div>
@@ -261,6 +275,11 @@ footer{text-align:center;color:var(--mute);font-size:.8rem;margin-top:28px}
           <button data-v="0">0°</button><button data-v="1">90°</button><button data-v="2">180°</button><button data-v="3">270°</button>
         </div>
         <span class="hint">Falls das Display schief im Rad sitzt.</span>
+      </div>
+      <div class="field">
+        <label for="spiMhz">Display-Takt</label>
+        <select id="spiMhz" style="width:auto"><option value="0">Standard</option><option value="40">40 MHz</option><option value="80">80 MHz (schneller)</option></select>
+        <span class="hint">80 MHz macht Animationen flüssiger, braucht aber kurze Kabel. Zeigt das Display Streifen oder falsche Farben, wieder auf Standard stellen.</span>
       </div>
     </div>
   </section>
@@ -368,13 +387,24 @@ footer{text-align:center;color:var(--mute);font-size:.8rem;margin-top:28px}
       <h2>Firmware-Update</h2>
       <p class="mute hide" id="noOta">Dieses Gerät wurde noch mit einem Speicherlayout ohne Update-Platz geflasht (z. B. „No OTA“ in der Arduino IDE). Spiel einmalig per USB die aktuelle Version mit Partition Scheme „Custom“ auf – danach gehen Updates direkt hier.</p>
       <div id="otaBox">
-      <p class="mute">Installiert ist <b id="fwCur">–</b>. Neue Versionen findest du unter <a href="https://github.com/smo0601-collab/DIGI-Hamster/releases/latest" target="_blank" rel="noopener">GitHub → Releases</a>: lade dort die Datei <code>DiGi-Hami-Update-v….bin</code> herunter und wähle sie hier aus. Einstellungen, WLAN und Animationen bleiben erhalten.</p>
+      <p class="mute">Installiert ist <b id="fwCur">–</b>. Einstellungen, WLAN und Animationen bleiben bei einem Update erhalten. Startet die neue Version nicht richtig, kehrt der Hamster von selbst zur alten zurück.</p>
+      <div id="fwNew"></div>
       <div class="row" style="margin-top:12px">
         <input type="file" id="fw" accept=".bin" hidden>
-        <button class="btn primary" id="fwBtn">Update-Datei auswählen</button>
-        <span class="mute small" id="fwText"></span>
+        <button class="btn primary" id="fwCheck">Nach Updates suchen</button>
+        <button class="btn" id="fwBtn">Update-Datei auswählen</button>
       </div>
+      <p class="mute small" id="fwText"></p>
       <div class="meter hide" id="fwMeter"><i id="fwBar"></i></div>
+      </div>
+    </div>
+
+    <div class="block">
+      <h2>Einstellungen sichern</h2>
+      <p class="mute">Speichert Wiedergabe, Uhr, Nachtruhe und Namen als Datei. WLAN-Daten und Passwort sind aus Sicherheitsgründen nicht enthalten.</p>
+      <div class="row">
+        <input type="file" id="bkFile" accept=".json,application/json" hidden>
+        <button class="btn" id="bkSave">Sicherung herunterladen</button><button class="btn" id="bkLoad">Sicherung einspielen</button>
       </div>
     </div>
 
@@ -397,6 +427,7 @@ footer{text-align:center;color:var(--mute);font-size:.8rem;margin-top:28px}
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 let S={}, ST={}, FILES=[], FS={total:0,used:0};
+const RAW="https://raw.githubusercontent.com/smo0601-collab/DIGI-Hamster/main/";
 
 /* ---------------- Hilfen ---------------- */
 function toast(msg,err){const t=$("#toast");t.textContent=msg;t.className="toast show"+(err?" err":"");clearTimeout(t._h);t._h=setTimeout(()=>t.className="toast",err?5000:2600)}
@@ -412,7 +443,7 @@ const hm=v=>String(Math.floor(v/60)).padStart(2,"0")+":"+String(v%60).padStart(2
 const mins=s=>{const[a,b]=s.split(":").map(Number);return a*60+b};
 const enc=encodeURIComponent;
 function debounce(fn,ms){let h;return(...a)=>{clearTimeout(h);h=setTimeout(()=>fn(...a),ms)}}
-const NICE={hami_rennt:"Hami rennt",hami_sprint:"Hami sprintet",hami_schlaeft:"Hami schläft",hami_snack:"Hami snackt",hami_hallo:"Hami sagt Hallo",hami_ueberschlag:"Hami überschlägt sich",schneeflocke_rennt:"Schneeflocke rennt",schoko_rennt:"Schoko rennt",echter_hamster:"Echter Hamster",hami_putzt:"Hami putzt sich",hami_gaehnt:"Hami gähnt",hami_kaffee:"Kaffeepause",hami_hantel:"Hami trainiert",hami_halloween:"Halloween-Hami",hami_weihnachten:"Weihnachts-Hami",echter_hamster_fluessig:"Echter Hamster (flüssig)"};
+const NICE={hami_rennt:"Hami rennt",hami_sprint:"Hami sprintet",hami_schlaeft:"Hami schläft",hami_snack:"Hami snackt",hami_hallo:"Hami sagt Hallo",hami_ueberschlag:"Hami überschlägt sich",schneeflocke_rennt:"Schneeflocke rennt",schoko_rennt:"Schoko rennt",echter_hamster:"Echter Hamster",hami_putzt:"Hami putzt sich",hami_gaehnt:"Hami gähnt",hami_kaffee:"Kaffeepause",hami_hantel:"Hami trainiert",hami_halloween:"Halloween-Hami",hami_weihnachten:"Weihnachts-Hami",hami_silvester:"Silvester-Hami",hami_geburtstag:"Geburtstags-Hami",echter_hamster_fluessig:"Echter Hamster (flüssig)"};
 function prettyName(n){const b=n.replace(/\.gif$/i,"");return NICE[b]||b.replace(/[_-]+/g," ").replace(/^\w/,c=>c.toUpperCase())}
 
 /* ---------------- Tabs ---------------- */
@@ -456,6 +487,8 @@ async function loadStatus(){
   try{const u=sessionStorage.hamiUpdate;if(u){delete sessionStorage.hamiUpdate;
     toast(u===ST.version||u==="?"?"Update installiert – läuft jetzt mit v"+ST.version:"Neustart fertig, aber es läuft noch v"+ST.version,u!==ST.version&&u!=="?")}}catch(e){}
   const ota=ST.sketchFree>=ST.sketch;$("#otaBox").classList.toggle("hide",!ota);$("#noOta").classList.toggle("hide",ota);
+  const cn=$("#crashNote");cn.classList.toggle("hide",!ST.blocked);
+  if(ST.blocked)cn.textContent="„"+prettyName(ST.blocked)+"“ hat den Hamster mehrmals abstürzen lassen und wird deshalb übersprungen. Lösch die Animation am besten oder tipp sie an, um es noch einmal zu versuchen.";
   if($("#t-sys").classList.contains("show"))renderInfo();
   renderWifiState();
 }
@@ -481,9 +514,9 @@ function renderFiles(cur){
   const g=$("#grid");g.innerHTML="";
   if(!FILES.length){g.innerHTML='<p class="mute">Noch keine Animationen. Lade oben ein GIF hoch.</p>'}
   for(const f of FILES){
-    const d=document.createElement("div");d.className="gif"+(f.name===cur?" cur":"")+(f.playlist?"":" off");d.dataset.name=f.name;
+    const d=document.createElement("div");d.className="gif"+(f.name===cur?" cur":"")+(f.playlist&&!f.pause?"":" off");d.dataset.name=f.name;
     d.innerHTML=`<button class="thumb" title="Jetzt abspielen" aria-label="${prettyName(f.name)} abspielen"></button>
-      <div class="name">${prettyName(f.name)}</div><div class="meta">${kb(f.size)}${f.playlist?"":" · nicht in Playlist"}</div>
+      <div class="name">${prettyName(f.name)}</div><div class="meta">${kb(f.size)}${f.playlist?(f.pause?" · wartet auf den Feiertag":""):" · nicht in Playlist"}</div>
       <div class="acts">
         <button class="iconbtn ${f.playlist?"on":""}" data-a="pl" title="${f.playlist?"Aus Playlist nehmen":"In Playlist aufnehmen"}" aria-pressed="${f.playlist}"><svg class="icon"><use href="#i-list"/></svg></button>
         <button class="iconbtn" data-a="play" title="Abspielen"><svg class="icon"><use href="#i-play"/></svg></button>
@@ -516,51 +549,50 @@ drop.onclick=()=>fileIn.click();drop.onkeydown=e=>{if(e.key==="Enter"||e.key==="
 drop.addEventListener("drop",e=>handleFiles([...e.dataTransfer.files]));
 fileIn.onchange=()=>{handleFiles([...fileIn.files]);fileIn.value=""};
 
+function newJob(label){const job=document.createElement("div");job.className="job";job.innerHTML='<span></span><span class="st mute">prüfe …</span>';
+  job.firstChild.textContent=label;$("#jobs").appendChild(job);const st=job.lastChild;
+  return{say:t=>st.textContent=t,done:t=>{st.textContent=t;st.className="st";setTimeout(()=>job.remove(),5000)},fail:t=>{st.textContent=t;st.className="st err"}}}
+const freeFs=n=>FS.total?FS.total-FS.used-8192+(sizeOf(n)||0):1e9;
+// Bilder kodieren und dabei so lange sparsamer werden, bis das GIF in den Speicher passt
+async function encodeToFit(frames,delays,free,say,lossless){
+  const tries=[{step:1,thr:300,colors:255},{step:1,thr:800,colors:192},{step:1.5,thr:800,colors:160},{step:1.5,thr:1500,colors:128},{step:2,thr:1500,colors:96},{step:3,thr:1500,colors:64}];
+  if(lossless)tries.unshift({step:1,thr:0,colors:255});
+  let blob;
+  for(const t of tries){
+    const fr=[],de=[];
+    for(let k=0;;k++){const a=Math.round(k*t.step),b=Math.min(frames.length,Math.round((k+1)*t.step));if(a>=frames.length)break;
+      fr.push(frames[a]);let ms=0;for(let i=a;i<b;i++)ms+=delays[i];de.push(ms)}
+    blob=await encodeGif(fr,de,240,240,p=>say("komprimiere … "+Math.round(p*100)+" %"),{thr:t.thr,colors:t.colors});
+    if(blob.size<=Math.min(free,600*1024)||frames.length<2)break;
+  }
+  if(blob.size>free)throw new Error(`zu groß (${kb(blob.size)}, frei: ${kb(Math.max(0,free))}) – kürzeren Ausschnitt wählen oder Animationen löschen`);
+  return blob}
 async function handleFiles(list){
   for(const f of list){
-    const job=document.createElement("div");job.className="job";job.innerHTML=`<span>${f.name}</span><span class="st mute">prüfe …</span>`;
-    $("#jobs").appendChild(job);const st=job.querySelector(".st");
+    const job=newJob(f.name),fit=$('input[name=fit]:checked').value;
     try{
-      let blob=f,name=f.name.replace(/\.[^.]+$/,"")+".gif";
-      const free=FS.total?FS.total-FS.used-8192:1e9;
+      const name=f.name.replace(/\.[^.]+$/,"")+".gif",free=freeFs(name);let blob=f;
       if(/^video\//.test(f.type)||/\.(mp4|mov|webm|m4v)$/i.test(f.name)){
-        st.textContent="lese Video …";
-        const clip=await grabVideo(f,$('input[name=fit]:checked').value,+$("#vStart").value||0,Math.min(10,+$("#vLen").value||4),
-          p=>st.textContent="lese Video … "+Math.round(p*100)+" %");
-        // schrittweise sparsamer kodieren, bis es in den freien Speicher passt
-        const tries=[{fps:12,thr:300,colors:255},{fps:12,thr:800,colors:192},{fps:8,thr:800,colors:160},{fps:8,thr:1500,colors:128},{fps:6,thr:1500,colors:96}];
-        for(const t of tries){
-          const fr=[];for(let k=0;;k++){const i=Math.round(k*12/t.fps);if(i>=clip.frames.length)break;fr.push(clip.frames[i])}
-          const de=fr.map(()=>1000/t.fps);
-          st.textContent="komprimiere …";await new Promise(r=>setTimeout(r));
-          blob=encodeGif(fr,de,240,240,p=>st.textContent="komprimiere … "+Math.round(p*100)+" %",{thr:t.thr,colors:t.colors});
-          if(blob.size<=Math.min(free,600*1024))break;
+        const clip=await grabVideo(f,fit,+$("#vStart").value||0,Math.min(10,+$("#vLen").value||3),p=>job.say("lese Video … "+Math.round(p*100)+" %"));
+        blob=await encodeToFit(clip.frames,clip.frames.map(()=>clip.delay),free,job.say);
+      }else{
+        const bytes=new Uint8Array(await f.arrayBuffer()),g=gifInfo(bytes);
+        if(!g||g.w>240||g.h>240||g.local||f.size>free){
+          const c=await readImage(f,bytes,g,fit,p=>job.say("lese Bilder … "+Math.round(p*100)+" %"));
+          blob=await encodeToFit(c.frames,c.delays,free,job.say,true);
         }
-        if(blob.size>free)throw new Error(`zu groß (${kb(blob.size)}, frei: ${kb(Math.max(0,free))}) – kürzeren Ausschnitt wählen oder Animationen löschen`);
-        await upload(blob,name,p=>st.textContent="lade hoch … "+Math.round(p*100)+" %");
-        st.textContent="fertig ("+kb(blob.size)+")";st.className="st";setTimeout(()=>job.remove(),5000);
-        continue;
       }
-      const g=gifInfo(new Uint8Array(await f.arrayBuffer()));
-      const fits=g&&g.w<=240&&g.h<=240;
-      if(!fits||g.local){
-        st.textContent="rechne um …";
-        try{blob=await convertToGif(f,$('input[name=fit]:checked').value,p=>st.textContent="rechne um … "+Math.round(p*100)+" %")}
-        catch(e){if(!fits)throw e} // passt schon -> Original hochladen, das Geraet kann es auch so
-      }
-      if(FS.total&&blob.size>free)throw new Error(`zu groß (${kb(blob.size)}, frei: ${kb(Math.max(0,free))})`);
-      await upload(blob,name,p=>st.textContent="lade hoch … "+Math.round(p*100)+" %");
-      st.textContent="fertig ("+kb(blob.size)+")";st.className="st";
-      setTimeout(()=>job.remove(),5000);
-    }catch(e){st.textContent=e.message;st.className="st err"}
+      await upload(blob,name,p=>job.say("lade hoch … "+Math.round(p*100)+" %"));
+      job.done("fertig ("+kb(blob.size)+")");await loadFiles();
+    }catch(e){job.fail(e.message)}
   }
   await loadFiles();liveName=null;loadStatus();
 }
-function upload(blob,name,prog){return new Promise((res,rej)=>{
+function upload(blob,name,prog,play=$("#playAfter").checked){return new Promise((res,rej)=>{
   const fd=new FormData();fd.append("file",blob,name);
-  const x=new XMLHttpRequest();x.open("POST","/api/upload?name="+enc(name)+($("#playAfter").checked?"&play=1":""));
+  const x=new XMLHttpRequest();x.open("POST","/api/upload?name="+enc(name)+(play?"&play=1":""));
   x.upload.onprogress=e=>e.lengthComputable&&prog(e.loaded/e.total);
-  x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}x.status===200&&j.ok?res(j):rej(new Error(j.error||"Upload fehlgeschlagen ("+x.status+")"))};
+  x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}x.status===200&&j.ok?res(j):rej(new Error(x.status===401?"Anmeldung erforderlich":j.error||"Upload fehlgeschlagen ("+x.status+")"))};
   x.onerror=()=>rej(new Error("Verbindung abgebrochen"));x.send(fd)})}
 
 /* GIF-Kopf lesen: Groesse + ob Frames eigene Farbpaletten haben */
@@ -571,7 +603,8 @@ function gifInfo(b){
   const skip=()=>{while(p<b.length){const n=b[p++];if(!n)return;p+=n}};
   while(p<b.length){const t=b[p++];
     if(t===0x21){p++;skip()}
-    else if(t===0x2C){if(b[p+8]&0x80){r.local=true;break}p+=10;skip()}
+    else if(t===0x2C){const o=i=>b[p+i]|b[p+i+1]<<8;
+      if(b[p+8]&0x80||o(0)+o(4)>r.w||o(2)+o(6)>r.h){r.local=true;break}p+=10;skip()}
     else break}
   return r}
 /* Video -> Einzelbilder (12 fps) */
@@ -595,31 +628,72 @@ async function grabVideo(file,fit,start,len,prog){
     return{frames,delay:1000/FPS};
   }finally{URL.revokeObjectURL(url)}
 }
-/* Bild/Animation -> 240x240-GIF (im Browser) */
-async function convertToGif(file,fit,prog){
-  const SIZE=240,cv=document.createElement("canvas");cv.width=cv.height=SIZE;
-  const ctx=cv.getContext("2d",{willReadFrequently:true});
-  const frames=[],delays=[];
+/* GIF-Dekoder. Die Browserfunktion dafuer (ImageDecoder) gibt es nur auf https-Seiten,
+   der Hamster ist aber ueber http erreichbar - deshalb eigener Code.
+   Ruft emit(rgba, ms) fuer jedes fertig zusammengesetzte Bild auf. */
+function decodeGif(b,emit){
+  const W=b[6]|b[7]<<8,H=b[8]|b[9]<<8,px=new Uint8ClampedArray(W*H*4);let p=13,gct=null,gce={d:100,t:-1,m:0};
+  const table=n=>{const t=b.subarray(p,p+3*n);p+=3*n;return t};
+  if(b[10]&0x80)gct=table(2<<(b[10]&7));
+  const pre=new Uint16Array(4096),suf=new Uint8Array(4096),stack=new Uint8Array(4097);
+  while(p<b.length){const t=b[p++];
+    if(t===0x21){const l=b[p++];
+      if(l===0xF9){const f=b[p+1],cs=b[p+2]|b[p+3]<<8;gce={d:cs<2?100:cs*10,t:f&1?b[p+4]:-1,m:f>>2&7}}
+      while(p<b.length){const n=b[p++];if(!n)break;p+=n}
+    }else if(t===0x2C){
+      const x0=b[p]|b[p+1]<<8,y0=b[p+2]|b[p+3]<<8,w=b[p+4]|b[p+5]<<8,h=b[p+6]|b[p+7]<<8,fl=b[p+8];p+=9;
+      const pal=fl&0x80?table(2<<(fl&7)):gct,min=b[p++],data=[];let len=0;
+      while(p<b.length){const n=b[p++];if(!n)break;data.push(b.subarray(p,p+n));len+=n;p+=n}
+      const d=new Uint8Array(len);let o=0;for(const c of data){d.set(c,o);o+=c.length}
+      const keep=gce.m===3?px.slice():null,out=new Uint8Array(w*h);
+      const clear=1<<min,eoi=clear+1;let size=min+1,next=eoi+1,old=-1,first=0,cur=0,bits=0,q=0,n=0;
+      for(let i=0;i<clear&&i<4096;i++)suf[i]=i;
+      while(n<out.length){
+        while(bits<size&&q<len){cur|=d[q++]<<bits;bits+=8}
+        if(bits<size)break;
+        let c=cur&(1<<size)-1;cur>>>=size;bits-=size;
+        if(c===clear){size=min+1;next=eoi+1;old=-1;continue}
+        if(c===eoi)break;
+        if(old<0){if(c>=clear)break;out[n++]=first=c;old=c;continue}
+        const code=c;let sp=0;
+        if(c>=next){if(c>next)break;stack[sp++]=first;c=old}
+        while(c>=clear){stack[sp++]=suf[c];c=pre[c]}
+        stack[sp++]=first=suf[c];
+        while(sp&&n<out.length)out[n++]=stack[--sp];
+        if(next<4096){pre[next]=old;suf[next++]=first;if(next===1<<size&&size<12)size++}
+        old=code;
+      }
+      const rows=[];if(fl&0x40)for(const[s,e]of[[0,8],[4,8],[2,4],[1,2]])for(let y=s;y<h;y+=e)rows.push(y);
+      if(pal)for(let r=0;r<h;r++){const y=y0+(fl&0x40?rows[r]:r);if(y>=H)continue;
+        for(let x=0;x<w&&x0+x<W;x++){const c=out[r*w+x];if(c===gce.t||r*w+x>=n)continue;const i=(y*W+x0+x)*4;px[i]=pal[c*3];px[i+1]=pal[c*3+1];px[i+2]=pal[c*3+2];px[i+3]=255}}
+      emit(px,gce.d,W,H);
+      if(gce.m===2)for(let y=y0;y<Math.min(H,y0+h);y++)px.fill(0,(y*W+x0)*4,(y*W+Math.min(W,x0+w))*4);
+      else if(keep)px.set(keep);
+      gce={d:100,t:-1,m:0};
+    }else break}
+}
+/* Bild oder GIF -> Einzelbilder in 240x240 */
+async function readImage(file,bytes,isGif,fit,prog){
+  const SIZE=240,mk=(w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;return c},cv=mk(SIZE,SIZE);
+  const ctx=cv.getContext("2d",{willReadFrequently:true}),frames=[],delays=[];
   const draw=(src,sw,sh)=>{ctx.fillStyle="#000";ctx.fillRect(0,0,SIZE,SIZE);
-    const sc=fit==="cover"?Math.max(SIZE/sw,SIZE/sh):Math.min(SIZE/sw,SIZE/sh);
-    const w=sw*sc,h=sh*sc;ctx.imageSmoothingQuality="high";ctx.drawImage(src,(SIZE-w)/2,(SIZE-h)/2,w,h);
-    return ctx.getImageData(0,0,SIZE,SIZE).data};
-  if("ImageDecoder" in window){
-    const dec=new ImageDecoder({data:await file.arrayBuffer(),type:file.type||"image/gif"});
-    await dec.tracks.ready;const n=dec.tracks.selectedTrack.frameCount||1;
-    const step=Math.max(1,Math.ceil(n/90)); // max. ~90 Frames
-    for(let i=0;i<n;i+=step){
-      const{image}=await dec.decode({frameIndex:i});
-      let ms=(image.duration||100000)/1000*step;
-      frames.push(draw(image,image.displayWidth,image.displayHeight));delays.push(ms);image.close();prog(i/n*.5);
-    }
-    dec.close();
+    const sc=fit==="cover"?Math.max(SIZE/sw,SIZE/sh):Math.min(SIZE/sw,SIZE/sh),w=sw*sc,h=sh*sc;
+    ctx.imageSmoothingQuality="high";ctx.drawImage(src,(SIZE-w)/2,(SIZE-h)/2,w,h);return ctx.getImageData(0,0,SIZE,SIZE).data};
+  if(isGif){
+    let total=0;decodeGif(bytes,()=>total++);await new Promise(r=>setTimeout(r));
+    const step=Math.max(1,Math.ceil(total/120));let i=0,tmp=null,tc;
+    decodeGif(bytes,(px,ms,w,h)=>{
+      if(i%step===0){if(!tmp){tmp=mk(w,h);tc=tmp.getContext("2d")}
+        tc.putImageData(new ImageData(new Uint8ClampedArray(px),w,h),0,0);frames.push(draw(tmp,w,h));delays.push(ms)}
+      else delays[delays.length-1]+=ms;
+      i++});
+    if(!frames.length)throw new Error("Die GIF-Datei ist beschädigt");
   }else{
-    if(/gif/.test(file.type))throw new Error("Dieser Browser kann animierte GIFs nicht umrechnen – bitte Chrome oder Edge nutzen, oder das GIF vorher auf 240×240 verkleinern.");
-    const bmp=await createImageBitmap(file);frames.push(draw(bmp,bmp.width,bmp.height));delays.push(1000);
+    const url=URL.createObjectURL(file);
+    try{const im=new Image();await new Promise((res,rej)=>{im.onload=res;im.onerror=()=>rej(new Error("Dieses Format kann der Browser nicht lesen"));im.src=url});
+      frames.push(draw(im,im.naturalWidth,im.naturalHeight));delays.push(1000)}finally{URL.revokeObjectURL(url)}
   }
-  await new Promise(r=>setTimeout(r));
-  return encodeGif(frames,delays,SIZE,SIZE,p=>prog(.5+p*.5));
+  prog(1);return{frames,delays}
 }
 
 /* --- Median-Cut-Palette (255 Farben + 1 transparent) --- */
@@ -641,7 +715,7 @@ function buildPalette(frames,n){
   return boxes.map(b=>{let r=0,g=0,bl=0,t=0;for(const k of b){const w=hist[k];r+=(k>>10)*w;g+=((k>>5)&31)*w;bl+=(k&31)*w;t+=w}
     return[Math.round(r/t*8.226),Math.round(g/t*8.226),Math.round(bl/t*8.226)]});
 }
-function encodeGif(frames,delays,W,H,prog,opt={}){
+async function encodeGif(frames,delays,W,H,prog,opt={}){
   const T=255,NC=Math.min(255,opt.colors||255),thr=opt.thr||0;
   const pal=buildPalette(frames,NC-1);pal.push([0,0,0]);const black=pal.length-1; // echtes Schwarz reservieren
   while(pal.length<255)pal.push([0,0,0]);
@@ -658,6 +732,7 @@ function encodeGif(frames,delays,W,H,prog,opt={}){
   const pd=(a,b)=>{const p=pal[a],q=pal[b];return(p[0]-q[0])**2*2+(p[1]-q[1])**2*4+(p[2]-q[2])**2*3};
   let prev=null;const pend=[];
   for(let f=0;f<frames.length;f++){
+    if(f%4===0)await new Promise(r=>setTimeout(r)); // Browser zwischendurch zeichnen lassen
     const px=frames[f],idx=new Uint8Array(N);
     for(let i=0,j=0;i<N;i++,j+=4)idx[i]=outside[i]?black:near((px[j]>>3)<<10|(px[j+1]>>3)<<5|px[j+2]>>3);
     // verlustbehaftet (Videos): kaum veraenderte Pixel vom Vorbild uebernehmen -> viel kleiner
@@ -672,7 +747,7 @@ function encodeGif(frames,delays,W,H,prog,opt={}){
     pend.push({x0,y0,w:x1-x0+1,h:y1-y0+1,img,d:delays[f],tr:!!prev});prev=idx;prog(f/frames.length);
   }
   for(const p of pend){
-    const cs=Math.max(2,Math.round(p.d/10));
+    const cs=Math.min(65535,Math.max(2,Math.round(p.d/10)));
     out.bytes([0x21,0xF9,4,(1<<2)|(p.tr?1:0),cs&255,cs>>8,T,0]);
     out.byte(0x2C);out.u16(p.x0);out.u16(p.y0);out.u16(p.w);out.u16(p.h);out.byte(0);
     lzw(out,8,p.img);
@@ -727,7 +802,7 @@ function renderSettings(){
   if(![...$("#tz").options].some(o=>o.value===S.tz)){const o=new Option("Eigene: "+S.tz,S.tz);$("#tz").add(o)}
   $("#tz").value=S.tz;
   if(document.activeElement!==$("#name"))$("#name").value=S.name;
-  $("#txPower").value=String(S.txPower||0);
+  $("#txPower").value=String(S.txPower||0);$("#spiMhz").value=String(S.spiMhz||0);$("#season").checked=S.season!==false;
   if(document.activeElement!==$("#hostname"))$("#hostname").value=S.hostname;
   fillNightGifs();
 }
@@ -744,6 +819,8 @@ $("#nightEnd").onchange=e=>queueSave({night:{end:mins(e.target.value)}});
 $("#nightDim").oninput=e=>{$("#nightDimVal").textContent=e.target.value+" %";queueSave({night:{dim:+e.target.value}})};
 $("#nightGif").onchange=e=>queueSave({night:{gif:e.target.value}});
 $("#tz").onchange=e=>queueSave({tz:e.target.value});
+$("#season").onchange=async e=>{S.season=e.target.checked;queueSave({season:S.season});setTimeout(loadFiles,900)};
+$("#spiMhz").onchange=e=>queueSave({spiMhz:+e.target.value});
 $("#txPower").onchange=e=>queueSave({txPower:+e.target.value});
 $("#saveName").onclick=async()=>{try{S=await api("/api/settings",{body:{name:$("#name").value,hostname:$("#hostname").value}});renderSettings();loadStatus();toast("Gespeichert")}catch(e){toast(e.message,1)}};
 
@@ -779,6 +856,31 @@ $("#savePw").onclick=async()=>{const a=$("#pw1").value,b=$("#pw2").value;
 $("#clearPw").onclick=async()=>{if(!confirm("Passwortschutz entfernen? Danach kann jeder in deinem WLAN die Einstellungen ändern."))return;
   try{await api("/api/password",{body:{password:""}});toast("Passwortschutz entfernt");loadStatus()}catch(e){toast(e.message,1)}};
 
+/* ---------------- Galerie ---------------- */
+async function online(path,as){let r;try{r=await fetch(RAW+path,{cache:"no-cache"})}catch(e){throw new Error("Kein Zugriff auf GitHub – hat dein Gerät gerade Internet?")}
+  if(!r.ok)throw new Error("GitHub antwortet mit Fehler "+r.status);return r[as]()}
+$("#galBtn").onclick=async()=>{const b=$("#galBtn");b.disabled=true;
+  try{renderGal(await online("extras/katalog.json","json"));b.textContent="Aktualisieren"}catch(e){toast(e.message,1)}b.disabled=false};
+let GAL=[];
+function renderGal(list){GAL=list||GAL;const g=$("#gal");g.innerHTML="";
+  for(const a of GAL){const have=FILES.some(f=>f.name===a.name),d=document.createElement("div");d.className="gif";
+    d.innerHTML=`<img class="thumb" loading="lazy" alt="" style="cursor:default"><div class="name"></div><div class="meta">${kb(a.size)}</div><button class="btn" style="margin-top:8px"${have?" disabled":""}>${have?"Installiert":"Installieren"}</button>`;
+    d.querySelector("img").src=RAW+a.path;d.querySelector(".name").textContent=prettyName(a.name);
+    const b=d.querySelector("button");b.onclick=async()=>{
+      if(a.size>freeFs(a.name))return toast(`Nicht genug Platz: ${kb(a.size)} nötig, ${kb(Math.max(0,freeFs(a.name)))} frei. Lösch zuerst eine andere Animation.`,1);
+      b.disabled=true;try{b.textContent="Lade …";const blob=await online(a.path,"blob");
+        await upload(blob,a.name,p=>b.textContent=Math.round(p*100)+" %",true);toast(prettyName(a.name)+" installiert");await loadFiles();liveName=null;loadStatus();renderGal()}
+      catch(e){toast(e.message,1);b.disabled=false;b.textContent="Installieren"}};
+    g.appendChild(d)}}
+
+/* ---------------- Sicherung ---------------- */
+$("#bkSave").onclick=async()=>{try{const j=await api("/api/settings");delete j.backlightPin;const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({digihami:1,settings:j},null,1)],{type:"application/json"}));a.download=(S.hostname||"digihami")+"-einstellungen.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}catch(e){toast(e.message,1)}};
+$("#bkLoad").onclick=()=>$("#bkFile").click();
+$("#bkFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{let j;try{j=JSON.parse(await f.text())}catch(x){}if(!j||!j.digihami||!j.settings)throw new Error("Das ist keine DiGi-Hami-Sicherung");
+    S=await api("/api/settings",{body:j.settings});renderSettings();await loadFiles();loadStatus();toast("Einstellungen übernommen")}catch(x){toast(x.message,1)}};
+
 /* ---------------- OTA ---------------- */
 $("#fwBtn").onclick=()=>$("#fw").click();
 // Update-Datei pruefen: ESP32-C3-Firmware? Komplett-Datei verwechselt? Welche Version?
@@ -796,21 +898,35 @@ function checkFirmware(b){
   }
   return{version:null};
 }
-$("#fw").onchange=async()=>{const f=$("#fw").files[0];$("#fw").value="";if(!f)return;
+$("#fw").onchange=()=>{const f=$("#fw").files[0];$("#fw").value="";if(f)installFw(f)};
+const fwSay=(m,err)=>{$("#fwText").textContent=m;if(err)toast(m,1)};
+const newer=(a,b)=>{const x=a.split(".").map(Number),y=b.split(".").map(Number);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return(x[i]||0)>(y[i]||0);return false};
+$("#fwCheck").onclick=async()=>{const b=$("#fwCheck");b.disabled=true;$("#fwNew").innerHTML="";fwSay("Suche …");
+  try{const v=await online("binaries/version.json","json");
+    if(!newer(v.version,ST.version))fwSay("Du hast die neueste Version.");
+    else{fwSay("");const d=$("#fwNew");d.innerHTML='<p><b></b></p><ul class="log"></ul><button class="btn primary" style="margin-top:10px">Jetzt installieren</button>';
+      d.querySelector("b").textContent="Version "+v.version+" ist verfügbar";
+      for(const n of v.notes||[]){const li=document.createElement("li");li.textContent=n;d.querySelector("ul").appendChild(li)}
+      d.querySelector("button").onclick=async()=>{const x=d.querySelector("button");x.disabled=true;
+        try{fwSay("Lade von GitHub …");await installFw(await online("binaries/firmware.bin","blob"),v.version)}catch(e){fwSay(e.message,1)}x.disabled=false}}
+  }catch(e){fwSay(e.message,1)}b.disabled=false};
+async function installFw(f,want){
   const info=checkFirmware(new Uint8Array(await f.arrayBuffer()));
-  if(info.err){$("#fwText").textContent=info.err;return toast(info.err,1)}
-  if(ST.sketchFree&&f.size>ST.sketchFree){const m=`Datei zu groß (${kb(f.size)}, Platz: ${kb(ST.sketchFree)})`;$("#fwText").textContent=m;return toast(m,1)}
-  const q=info.version?`DiGi Hami v${info.version} installieren?\n(Installiert: v${ST.version})`+(info.version===ST.version?"\n\nDas ist dieselbe Version.":""):
+  if(info.err)return fwSay(info.err,1);
+  if(want&&info.version!==want)return fwSay("GitHub liefert gerade noch eine andere Version. Bitte in ein paar Minuten erneut versuchen.",1);
+  if(ST.sketchFree&&f.size>ST.sketchFree)return fwSay(`Datei zu groß (${kb(f.size)}, Platz: ${kb(ST.sketchFree)})`,1);
+  const q=info.version?`DiGi Hami v${info.version} installieren?\n(Installiert: v${ST.version})`+(info.version===ST.version?"\n\nDas ist dieselbe Version.":newer(ST.version,info.version)?"\n\nAchtung: Das ist eine ältere Version.":""):
     `In „${f.name}“ wurde keine DiGi-Hami-Kennung gefunden. Trotzdem installieren?`;
-  if(!confirm(q))return;
+  if(!confirm(q))return fwSay("");
   pendingVer=info.version||"?";
-  const fd=new FormData();fd.append("firmware",f,f.name);const x=new XMLHttpRequest();
-  $("#fwMeter").classList.remove("hide");$("#fwText").textContent="lade hoch …";$("#fwBtn").disabled=true;
-  x.open("POST","/api/update");x.upload.onprogress=e=>{if(e.lengthComputable){const p=e.loaded/e.total*100;$("#fwBar").style.width=p+"%";$("#fwText").textContent="lade hoch … "+Math.round(p)+" %"}};
-  x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}
-    if(x.status===200&&j.ok){$("#fwText").textContent="Installiert. Der Hamster startet neu …";waitReboot()}
-    else{$("#fwBtn").disabled=false;const m=x.status===401?"Anmeldung erforderlich":(j.error||"Update fehlgeschlagen");$("#fwText").textContent=m;toast(m,1)}};
-  x.onerror=()=>{$("#fwBtn").disabled=false;$("#fwText").textContent="Verbindung abgebrochen"};x.send(fd)};
+  const fd=new FormData();fd.append("firmware",f,"firmware.bin");
+  $("#fwMeter").classList.remove("hide");fwSay("Übertrage …");$("#fwBtn").disabled=$("#fwCheck").disabled=true;
+  await new Promise(done=>{const x=new XMLHttpRequest();x.open("POST","/api/update");
+    x.upload.onprogress=e=>{if(e.lengthComputable){const p=e.loaded/e.total*100;$("#fwBar").style.width=p+"%";fwSay("Übertrage … "+Math.round(p)+" %")}};
+    x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}
+      if(x.status===200&&j.ok){fwSay("Installiert. Der Hamster startet neu …");waitReboot()}
+      else{$("#fwBtn").disabled=$("#fwCheck").disabled=false;fwSay(x.status===401?"Anmeldung erforderlich":(j.error||"Update fehlgeschlagen"),1)}done()};
+    x.onerror=()=>{$("#fwBtn").disabled=$("#fwCheck").disabled=false;fwSay("Verbindung abgebrochen – die alte Version läuft weiter",1);done()};x.send(fd)})}
 async function waitReboot(){await new Promise(r=>setTimeout(r,4000));for(let i=0;i<40;i++){try{await api("/api/status");
   if(pendingVer)try{sessionStorage.hamiUpdate=pendingVer}catch(e){}location.reload();return}catch(e){await new Promise(r=>setTimeout(r,1500))}}}
 
@@ -818,6 +934,7 @@ async function waitReboot(){await new Promise(r=>setTimeout(r,4000));for(let i=0
 function renderInfo(){if(!ST.version)return;const up=ST.uptime,d=Math.floor(up/86400),h=Math.floor(up%86400/3600),m=Math.floor(up%3600/60);
   const rows=[["Firmware","v"+ST.version],["Chip",ST.chip+", "+kb(ST.flash)+" Flash"],["Laufzeit",(d?d+" T. ":"")+h+" Std. "+m+" Min."],
     ["Freier RAM",kb(ST.heap)+" (min. "+kb(ST.heapMin)+")"],["Bildrate",ST.fps+" fps · "+ST.decodeMs+" ms/Frame"+(ST.turbo?" · Turbo":"")],
+    ["Letzter Start",({1:"eingeschaltet",3:"normaler Neustart",4:"nach Absturz",5:"nach Absturz (Watchdog)",6:"nach Absturz (Watchdog)",7:"nach Absturz (Watchdog)",9:"Unterspannung – Netzteil oder Kabel prüfen",11:"über USB"})[ST.reset]||"unbekannt"],
     ["Firmware-Größe",kb(ST.sketch)+(ST.sketchFree?" · OTA-Platz "+kb(ST.sketchFree):" · ohne OTA")],["Animationen",kb(ST.fsUsed)+" von "+kb(ST.fsTotal)]];
   $("#info").innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join("")}
 $("#reboot").onclick=async()=>{if(!confirm("Hamster neu starten?"))return;try{await api("/api/reboot",{post:1});toast("Startet neu …");waitReboot()}catch(e){toast(e.message,1)}};

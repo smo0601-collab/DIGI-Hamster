@@ -18,8 +18,9 @@ bool playerPlay(const String& name, bool remember = true);  // sofort abspielen
 void playerNext();
 void playerRestart();                  // aktuelle Animation neu zeichnen
 void playerSuspend();                  // Datei schliessen (z. B. fuer Upload)
-void playerResume();                   // nach Suspend weiter
-void playerApplyDisplay();             // Rotation/Helligkeit neu setzen
+void playerResume(bool keepMessage = false);  // nach Suspend weiter
+void playerApplyDisplay();             // Rotation/Helligkeit/Takt neu setzen (loescht das Bild)
+void playerApplyBrightness();          // nur Helligkeit, ohne Neustart der Animation
 void playerSetNight(bool active);      // Nachtruhe an/aus
 bool playerNightActive();
 void playerShowClock();                // Uhr jetzt anzeigen
@@ -27,6 +28,11 @@ void playerApplyClockMode();           // nach Aenderung von cfg.clockMode
 bool playerClockActive();
 void playerShowMessage(const String& title, const String& l1, const String& l2,
                        uint32_t ms, const String& qr = "");
+void playerShowProgress(int pct);      // Fortschrittsring um die aktuelle Meldung
+void playerWebBusy(bool busy);         // Webserver arbeitet -> Animation gibt mehr Rechenzeit ab
+void playerBlockGif(const String& name);  // Datei nach Abstuerzen nicht automatisch spielen
+String playerBlockedGif();
+bool playerSeasonOk(const String& name);  // passt die Animation zur Jahreszeit?
 String playerCurrent();
 float playerFps();
 bool playerTurbo();

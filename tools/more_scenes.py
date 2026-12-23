@@ -178,6 +178,11 @@ def hami_front(k, fur, eyes="open", mouth="w", yawn=0.0, paws=None, hold=None, h
         poly(pen, [(-18, -117), (19, -117), (20.5, -111), (-19.5, -111)], hexc("#8E44AD"))
         poly(pen, [(-4, -118), (4, -118), (4, -110), (-4, -110)], hexc("#F4C542"))
         poly(pen, [(-2, -116), (2, -116), (2, -112), (-2, -112)], hexc("#8E44AD"))
+    elif hat == "party":
+        poly(pen, [(-17, -106), (19, -108), (5, -150)], hexc("#7E57C2"), L)
+        poly(pen, [(-12, -116), (15.5, -119), (13, -126), (-8.5, -124)], hexc("#FFD23F"))
+        poly(pen, [(-5, -132), (10.5, -134), (8, -141), (-1.5, -140)], hexc("#4DD0E1"))
+        outlined_ell(pen, 5, -151, 5.5, 5.5, hexc("#FF6F91"), L)
     # Gegenstand in den Pfoten
     if hold:
         hold(pen, L)
@@ -397,6 +402,114 @@ def scene_xmas(fur=FUR_GOLD, name="hami_weihnachten.gif", frames=30, delay=100):
     return save_gif(imgs, [delay] * frames, name, colors=96)
 
 
+WHEEL_NEWYEAR = dict(
+    bg_in="#1B2350", bg_out="#080B20", band="#4A3A8C", rung="#FFD23F",
+    rung_l="#1A1238", spoke="#6A56B8", spoke_l="#1A1238", hub="#FFD23F",
+    rim="#5B48A6", bokeh=None,
+)
+WHEEL_PARTY = dict(
+    bg_in="#E3F6F5", bg_out="#E3F6F5", band="#E05780", rung="#FFE0EC",
+    rung_l="#7A1F3D", spoke="#F48FB1", spoke_l="#7A1F3D", hub="#FFE0EC",
+    rim="#EC6F95", bokeh=None,
+)
+
+
+def draw_glass(pen, gx, gy, L, bub):
+    pen.cap(gx, gy + 8, gx, gy + 17, 2.2, L, grow=1.0)
+    pen.ell(gx, gy + 18, 7, 2.2, hexc("#DCE9F5"))
+    poly(pen, [(gx - 5.5, gy - 16), (gx + 5.5, gy - 16), (gx + 3, gy + 8), (gx - 3, gy + 8)], hexc("#EAF4FC"), L, 1.4)
+    poly(pen, [(gx - 4.9, gy - 10), (gx + 4.9, gy - 10), (gx + 2.7, gy + 7), (gx - 2.7, gy + 7)], hexc("#FFD766"))
+    for j in range(3):
+        p = (bub + j / 3) % 1
+        pen.ell(gx + (j - 1) * 1.7, gy + 5 - 13 * p, 1.0, 1.0, hexc("#FFFBE8"))
+
+
+def firework(d, x, y, p, col, n=12, size=26):
+    """p = 0..1: Rakete steigt (bis 0.3), platzt, verglueht."""
+    if p < 0.3:
+        u = p / 0.3
+        yy = 205 - (205 - y) * u
+        d.line([x * S, yy * S, x * S, (yy + 9) * S], fill=hexc("#FFE9A8"), width=int(2 * S))
+        return
+    u = (p - 0.3) / 0.7
+    r1 = size * (1 - (1 - u) ** 2)
+    r0 = r1 * (0.25 + 0.7 * u)
+    dot = 2.4 * (1 - u) + 0.5
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        fall = 7 * u * u
+        x1, y1 = x + r1 * math.cos(a), y + r1 * math.sin(a) + fall
+        if u < 0.65:
+            d.line([(x + r0 * math.cos(a)) * S, (y + r0 * math.sin(a) + fall) * S, x1 * S, y1 * S],
+                   fill=hexc(col), width=int(1.8 * S))
+        d.ellipse([(x1 - dot) * S, (y1 - dot) * S, (x1 + dot) * S, (y1 + dot) * S],
+                  fill=hexc("#FFFFFF" if i % 2 else col))
+
+
+def scene_newyear(fur=FUR_GOLD, name="../../extras/hami_silvester.gif", frames=30, delay=80):
+    wheel = WHEEL_NEWYEAR
+    rockets = [(62, 74, 0.0, "#FF6F91"), (178, 66, 0.36, "#4DD0E1"), (52, 128, 0.62, "#FFD23F"),
+               (190, 124, 0.82, "#9CCC65")]
+    imgs = []
+    for f in range(frames):
+        t = f / frames
+        img = background(wheel)
+        d = ImageDraw.Draw(img)
+        wheel_back(img, wheel, 0)
+        for (x, y, ph, col) in rockets:
+            firework(d, x, y, (t + ph) % 1, col)
+        wheel_rungs(img, wheel, 0)
+        lift = 5 * math.sin(2 * math.pi * t)
+        cheer = f % 15 < 7
+        ham = hami_front(K, fur, eyes="happy" if cheer else "open", mouth="open" if cheer else "w", hat="party",
+                         paws=[(-8.5, -53), (36, -66 + lift)],
+                         hold=lambda pen, L: draw_glass(pen, 38, -78 + lift, L, t * 2 % 1), cheek=0.15)
+        x, y = on_track(0)
+        place(img, ham, K, x, y + 1, 0)
+        imgs.append(finish(img))
+    return save_gif(imgs, [delay] * frames, name, colors=128, vivid=True)
+
+
+def draw_cake(pen, cx, cy, L, flick):
+    poly(pen, [(cx - 21, cy - 7), (cx + 21, cy - 7), (cx + 21, cy + 12), (cx - 21, cy + 12)], hexc("#FFF3E0"), L)
+    poly(pen, [(cx - 21, cy + 1), (cx + 21, cy + 1), (cx + 21, cy + 5), (cx - 21, cy + 5)], hexc("#F06292"))
+    poly(pen, [(cx - 21, cy - 9), (cx + 21, cy - 9), (cx + 21, cy - 4), (cx - 21, cy - 4)], hexc("#F48FB1"))
+    for dx in (-15, -5, 5, 15):
+        pen.ell(cx + dx, cy - 3.5, 4.2, 3.6, hexc("#F48FB1"))
+    for j, dx in enumerate((-11, 0, 11)):
+        pen.cap(cx + dx, cy - 11, cx + dx, cy - 19, 2.6, hexc(("#4DD0E1", "#FFD23F", "#9CCC65")[j]))
+        s_ = 1 + 0.25 * math.sin(flick + j * 2)
+        pen.ell(cx + dx, cy - 24, 2.6, 4.0 * s_, hexc("#FF9E2C"))
+        pen.ell(cx + dx, cy - 23, 1.3, 2.2 * s_, hexc("#FFF3B0"))
+
+
+def scene_birthday(fur=FUR_GOLD, name="../../extras/hami_geburtstag.gif", frames=24, delay=90):
+    wheel = WHEEL_PARTY
+    rnd = random.Random(8)
+    cols = ("#FF6F91", "#4DD0E1", "#FFD23F", "#9CCC65", "#7E57C2")
+    conf = [(rnd.uniform(24, 216), rnd.uniform(0, 250), rnd.choice(cols), rnd.uniform(0, 6.3)) for _ in range(20)]
+    imgs = []
+    for f in range(frames):
+        t = f / frames
+        img = background(wheel)
+        wheel_back(img, wheel, 0)
+        wheel_rungs(img, wheel, 0)
+        d = ImageDraw.Draw(img)
+        for (cx, cy, col, ph) in conf:
+            yy = (cy + 250 * t) % 250 - 5
+            a = ph + 2 * math.pi * 2 * t
+            w, h = 3.4 * abs(math.cos(a)) + 0.9, 3.2
+            xx = cx + 4 * math.sin(2 * math.pi * t + ph)
+            d.rectangle([(xx - w) * S, (yy - h) * S, (xx + w) * S, (yy + h) * S], fill=hexc(col))
+        ham = hami_front(K, fur, eyes="happy" if f % 12 < 8 else "open", mouth="open", hat="party",
+                         paws=[(-21, -25), (21, -25)],
+                         hold=lambda pen, L: draw_cake(pen, 0, -30, L, 2 * math.pi * 3 * t), cheek=0.2)
+        x, y = on_track(0)
+        place(img, ham, K, x, y + 1, 0)
+        imgs.append(finish(img))
+    return save_gif(imgs, [delay] * frames, name, colors=128, vivid=True)
+
+
 MORE = {
     "putzt": lambda: scene_groom(),
     "gaehnt": lambda: scene_yawn(),
@@ -404,4 +517,6 @@ MORE = {
     "hantel": lambda: scene_workout(),
     "halloween": lambda: scene_halloween(),
     "weihnachten": lambda: scene_xmas(),
+    "silvester": lambda: scene_newyear(),
+    "geburtstag": lambda: scene_birthday(),
 }

@@ -11,6 +11,7 @@ kann auch direkt aufgerufen werden:
 """
 import gzip
 import os
+import zlib
 
 try:
     Import("env")  # noqa: F821  (von PlatformIO/pioarduino bereitgestellt)
@@ -31,12 +32,14 @@ def embed():
     with open(SRC, "rb") as f:
         raw = f.read()
     gz = gzip.compress(raw, compresslevel=9, mtime=0)
+    etag = "%08x" % (zlib.crc32(gz) & 0xFFFFFFFF)
     lines = []
     for i in range(0, len(gz), 20):
         lines.append("  " + ", ".join("0x%02x" % b for b in gz[i:i + 20]) + ",")
     with open(DST, "w", newline="\n") as f:
         f.write("// AUTOMATISCH ERZEUGT aus web/index.html - nicht von Hand bearbeiten!\n")
         f.write("// (scripts/embed_web.py)\n#pragma once\n#include <Arduino.h>\n\n")
+        f.write('#define INDEX_HTML_ETAG "\\"%s\\""\n' % etag)
         f.write("const uint32_t INDEX_HTML_GZ_LEN = %d;\n" % len(gz))
         f.write("const uint8_t INDEX_HTML_GZ[] PROGMEM = {\n")
         f.write("\n".join(lines))

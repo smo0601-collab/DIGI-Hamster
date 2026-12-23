@@ -15,7 +15,7 @@ DiGi_Hami/
 └── data/gifs/         die 13 vorinstallierten Animationen (~1 MB)
 ```
 
-Getestet mit **Arduino-ESP32-Core 3.3.12**. Mit diesem Core kompiliert der Sketch ohne Warnungen: 1,31 MB Programm, 140 KB RAM.
+Getestet mit **Arduino-ESP32-Core 3.3.12**. Mit diesem Core kompiliert der Sketch ohne Warnungen: 1,40 Mio. Byte Programm (97 % des Platzes), 142 KB RAM.
 
 ---
 
@@ -63,7 +63,7 @@ Getestet mit **Arduino-ESP32-Core 3.3.12**. Mit diesem Core kompiliert der Sketc
 | Flash Mode | QIO (bei Startproblemen: DIO) |
 | Upload Speed | 921600 |
 
-> **Warum „Custom“?** Damit nimmt die Arduino IDE die Datei `partitions.csv` aus dem Sketch-Ordner: zwei Firmware-Plätze à 1,375 MB (für Updates über die Web-Oberfläche) und 1,19 MB für Animationen. Auch das LittleFS-Plugin richtet sich automatisch danach. Mit den Standardschemata passt die Firmware (~1,31 MB) nicht oder es gibt keine Updates über WLAN.
+> **Warum „Custom“?** Damit nimmt die Arduino IDE die Datei `partitions.csv` aus dem Sketch-Ordner: zwei Firmware-Plätze à 1,375 MB (für Updates über die Web-Oberfläche) und 1,19 MB für Animationen. Auch das LittleFS-Plugin richtet sich automatisch danach. Mit den Standardschemata passt die Firmware (~1,40 Mio. Byte) nicht oder es gibt keine Updates über WLAN.
 >
 > **Vorher mit „No OTA“ geflasht?** Dann einmal mit „Custom“ hochladen **und** danach „Upload LittleFS“ ausführen; das Dateisystem liegt jetzt an einer anderen Stelle. Selbst hochgeladene GIFs vorher sichern.
 
@@ -117,7 +117,7 @@ Statt Build-Flags (wie bei PlatformIO) änderst du in der Arduino IDE direkt **`
 | Zeile in `config.h` | Wirkung |
 |---|---|
 | `#define TFT_BL -1` → `10` | BLK an GPIO10 → echte Helligkeitsregelung |
-| `#define TFT_SPI_HZ 40000000` → `80000000` | flüssiger, braucht kurze Kabel |
+| `#define TFT_SPI_HZ 40000000` | Standard-Takt; einfacher in der Web-Oberfläche unter *Wiedergabe → Display-Takt* |
 | `#define TFT_INVERT 1` → `0` | falls Farben invertiert sind |
 | `#define TFT_BGR 0` → `1` | falls Rot und Blau vertauscht sind |
 | `#define WIFI_TX_POWER WIFI_POWER_8_5dBm` | Sendeleistung (Standard ist der C3-Super-Mini-Fix) |

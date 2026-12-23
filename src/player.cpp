@@ -2,6 +2,8 @@
 #include <AnimatedGIF.h>
 #include <LittleFS.h>
 #include <algorithm>
+#include <esp_task_wdt.h>
+#include <time.h>
 #include "config.h"
 #include "display.h"
 #include "settings.h"
@@ -39,6 +41,19 @@ static uint16_t strip[2][STRIP_PX];
 static int stripCur = 0, stripX = 0, stripY = 0, stripW = 0, stripLines = 0;
 static int offX = 0, offY = 0;      // Zentrierung kleinerer GIFs
 static uint16_t dimScale = 256;     // Software-Helligkeit (256 = 100 %)
+static uint16_t fade = 256;         // Ueberblenden (0 = schwarz, 256 = voll)
+
+// Farbtabelle: Palette des GIFs, bereits abgedunkelt. Wird einmal berechnet
+// statt fuer jeden der 57.600 Pixel - Dimmen kostet damit nichts mehr.
+static uint16_t basePal[256];       // Originalpalette (RGB565, Big Endian)
+static uint16_t lut[256];           // basePal * Helligkeit * Ueberblendung
+static bool lutDirty = true;
+static bool rawMode = false;        // GIF mit lokalen Farbpaletten
+static bool firstFrame = false;     // naechstes Bild ist das erste dieses GIFs
+
+// Sichtbarer Bereich des runden Displays je 16-Zeilen-Block: Was ausserhalb
+// des Kreises liegt, wird gar nicht erst uebertragen (~17 % weniger Daten).
+static uint8_t bandX0[DISPLAY_H / 16], bandX1[DISPLAY_H / 16];
 
 // ---------------------------------------------------------------------------
 //  Zustand
@@ -59,6 +74,14 @@ static bool displayAsleep = false;
 static uint32_t holdUntil = 0;      // Meldung auf dem Display bis ...
 static bool holding = false;
 static uint32_t lastErrorShown = 0;
+static volatile bool webBusy = false;
+static String blockedGif;           // hat mehrfach zum Absturz gefuehrt
+static uint32_t clockTick = 0;      // fuer den Kilometerzaehler der Uhr
+
+// Datei, die gerade dekodiert wird (sonst leer). Ueberlebt einen Absturz im
+// RTC-Speicher, damit main.cpp danach die schuldige Datei kennt. Stuerzt etwas
+// anderes ab, z. B. das WLAN, ist der Eintrag leer und niemand wird beschuldigt.
+RTC_NOINIT_ATTR char rtcLastGif[MAX_NAME_LEN + 1];
 
 // Statistik
 static uint32_t fpsFrames = 0, fpsT0 = 0, lastDecode = 0;
@@ -114,34 +137,89 @@ static inline uint16_t dimPixel(uint16_t be) {
   return (uint16_t)((v >> 8) | (v << 8));
 }
 
-static void cbDraw(GIFDRAW* d) {
-  int x = d->iX;
-  int y = d->iY + d->y;
-  int w = d->iWidth;
-  if (x >= DISPLAY_W || y >= DISPLAY_H) return;
-  if (x + w > DISPLAY_W) w = DISPLAY_W - x;
-  if (w <= 0) return;
-  int maxLines = STRIP_PX / w;
-  if (stripLines && (x != stripX || w != stripW || y != stripY + stripLines || stripLines >= maxLines))
+static void buildBands() {
+  const float r = DISPLAY_W / 2.0f;
+  for (int b = 0; b < DISPLAY_H / 16; b++) {
+    // breiteste Zeile des Blocks (die, die der Mitte am naechsten liegt)
+    float y0 = b * 16 - r, y1 = b * 16 + 15 - r;
+    float dy = (y0 <= 0 && y1 >= 0) ? 0 : fminf(fabsf(y0), fabsf(y1));
+    int half = (int)ceilf(sqrtf(r * r - dy * dy)) + 1;
+    bandX0[b] = (uint8_t)max(0, (int)r - half);
+    bandX1[b] = (uint8_t)min(DISPLAY_W, (int)r + half);  // exklusiv
+  }
+}
+
+static void rebuildLut() {
+  uint32_t scale = (uint32_t)dimScale * fade >> 8;
+  if (scale >= 256) {
+    memcpy(lut, basePal, sizeof(lut));
+  } else {
+    uint16_t keep = dimScale;
+    dimScale = (uint16_t)scale;
+    for (int i = 0; i < 256; i++) lut[i] = dimPixel(basePal[i]);
+    dimScale = keep;
+  }
+  lutDirty = false;
+}
+
+// Eine Zeile aus dem 8-Bit-Framepuffer zum Display schicken (x, y, w im GIF)
+static void pushRow(int y, int x, int w, int canvasW) {
+  int sy = offY + y;
+  if (sy < 0 || sy >= DISPLAY_H) return;
+  int a = max(offX + x, (int)bandX0[sy >> 4]), b = min(offX + x + w, (int)bandX1[sy >> 4]);
+  if (b <= a) return;
+  x = a - offX;
+  w = b - a;
+  if (stripLines && (x != stripX || w != stripW || y != stripY + stripLines || (stripLines + 1) * w > STRIP_PX))
     flushStrip();
   if (!stripLines) {
     stripX = x;
     stripY = y;
     stripW = w;
   }
+  const uint8_t* idx = frameBuf + y * canvasW + x;
+  uint16_t* dst = strip[stripCur] + stripLines * w;
+  for (int i = 0; i < w; i++) dst[i] = lut[idx[i]];
+  stripLines++;
+}
+
+static void cbDraw(GIFDRAW* d) {
+  if (lutDirty) {
+    memcpy(basePal, d->pPalette, sizeof(basePal));
+    rebuildLut();
+  }
   // Hinweis: d->pPixels (die "cooked"-Zeile) ist in AnimatedGIF 2.2.0 an
   // transparenten Stellen fehlerhaft (wird nicht beschrieben). Darum lesen wir
-  // die bereits korrekt zusammengefuehrte Zeile direkt aus dem 8-Bit-Framepuffer
-  // und wandeln sie selbst ueber die Palette (RGB565, Big Endian) um.
-  const uint8_t* idx = frameBuf + y * d->iCanvasWidth + x;
-  const uint16_t* pal = d->pPalette;
-  uint16_t* dst = strip[stripCur] + stripLines * w;
-  if (dimScale >= 256) {
-    for (int i = 0; i < w; i++) dst[i] = pal[idx[i]];
-  } else {
-    for (int i = 0; i < w; i++) dst[i] = dimPixel(pal[idx[i]]);
+  // die korrekt zusammengefuehrte Zeile direkt aus dem 8-Bit-Framepuffer.
+  int y = d->iY + d->y, w = d->iWidth;
+  if (y >= DISPLAY_H || d->iX >= d->iCanvasWidth) return;
+  if (d->iX + w > d->iCanvasWidth) w = d->iCanvasWidth - d->iX;
+  pushRow(y, d->iX, w, d->iCanvasWidth);
+}
+
+// Aktuelles Bild komplett neu ausgeben (nach Helligkeitswechsel, Ueberblenden)
+static void repaint() {
+  if (!isOpen || rawMode) return;
+  rebuildLut();
+  int cw = gif.getCanvasWidth(), ch = gif.getCanvasHeight();
+  tft.startWrite();
+  for (int y = 0; y < ch; y++) pushRow(y, 0, cw, cw);
+  flushStrip();
+  tft.waitDMA();
+  tft.endWrite();
+}
+
+static void fadeSteps(int from, int to) {
+  const int steps = 6;
+  for (int i = 1; i <= steps; i++) {
+    fade = (uint16_t)(from + (to - from) * i / steps);
+    repaint();
   }
-  stripLines++;
+  lutDirty = false;
+}
+
+static void fadeOut() {
+  if (isOpen && !rawMode && !firstFrame && !displayAsleep) fadeSteps(256, 0);
 }
 
 // Zweiter Pfad fuer GIFs mit lokalen Farbpaletten pro Frame: Diese lassen sich
@@ -157,8 +235,11 @@ static void cbDrawRaw(GIFDRAW* d) {
   if (d->iX + w > DISPLAY_W) w = DISPLAY_W - d->iX;
   if (w <= 0) return;
   const uint8_t* s = d->pPixels;
-  const uint16_t* pal = d->pPalette;
-  auto px = [&](uint8_t c) -> uint16_t { return dimScale >= 256 ? pal[c] : dimPixel(pal[c]); };
+  if (d->y == 0 || lutDirty) {  // jedes Bild kann eine eigene Palette haben
+    memcpy(basePal, d->pPalette, sizeof(basePal));
+    rebuildLut();
+  }
+  auto px = [](uint8_t c) -> uint16_t { return lut[c]; };
   if (!d->ucHasTransparency) {
     for (int i = 0; i < w; i++) rawLine[i] = px(s[i]);
     tft.pushImage(offX + d->iX, offY + y, w, 1, (const lgfx::swap565_t*)rawLine);
@@ -182,13 +263,18 @@ static void cbDrawRaw(GIFDRAW* d) {
   }
 }
 
-// Prueft, ob irgendein Frame eine lokale Farbpalette hat.
-static bool gifHasLocalPalette(const String& path) {
+// Geht die Dateistruktur durch: 0 = normal, 1 = Bilder mit eigener Farbpalette,
+// -1 = defekt (Bild ragt ueber die Flaeche hinaus, wuerde fremden Speicher treffen)
+static int gifCheck(const String& path) {
   File f = LittleFS.open(path, "r");
-  if (!f) return false;
+  if (!f) return -1;
   uint8_t h[13];
-  bool local = false;
-  if (f.read(h, 13) != 13) return false;
+  int local = 0;
+  if (f.read(h, 13) != 13) {
+    f.close();
+    return -1;
+  }
+  int cw = h[6] | h[7] << 8, ch = h[8] | h[9] << 8;
   if (h[10] & 0x80) f.seek(f.position() + 3 * (1 << ((h[10] & 7) + 1)));
   auto skipBlocks = [&]() {
     for (int guard = 0; guard < 100000; guard++) {
@@ -197,7 +283,7 @@ static bool gifHasLocalPalette(const String& path) {
       f.seek(f.position() + len);
     }
   };
-  for (int guard = 0; guard < 5000 && !local; guard++) {
+  for (int guard = 0; guard < 5000; guard++) {
     int b = f.read();
     if (b == 0x21) {
       f.read();
@@ -205,7 +291,15 @@ static bool gifHasLocalPalette(const String& path) {
     } else if (b == 0x2C) {
       uint8_t desc[9];
       if (f.read(desc, 9) != 9) break;
-      if (desc[8] & 0x80) local = true;
+      if ((desc[0] | desc[1] << 8) + (desc[4] | desc[5] << 8) > cw ||
+          (desc[2] | desc[3] << 8) + (desc[6] | desc[7] << 8) > ch) {
+        local = -1;
+        break;
+      }
+      if (desc[8] & 0x80) {
+        local = 1;
+        f.seek(f.position() + 3 * (1 << ((desc[8] & 7) + 1)));
+      }
       f.read();  // LZW-Mindestcodegroesse
       skipBlocks();
     } else {
@@ -247,11 +341,38 @@ bool isRunningAnimation(const String& name) {
   String n = name;
   n.toLowerCase();
   static const char* still[] = {"schlaf", "sleep", "snack", "hallo", "hello", "idle", "putz", "gaehn",
-                               "kaffee", "hantel", "halloween", "weihnacht"};
+                               "kaffee", "hantel", "halloween", "weihnacht", "silvester", "geburtstag"};
   for (auto s : still)
     if (n.indexOf(s) >= 0) return false;
   return true;
 }
+
+// Feiertags-Animationen erkennt man am Dateinamen. Ohne gueltige Uhrzeit
+// werden sie uebersprungen; von Hand abspielen geht immer.
+bool playerSeasonOk(const String& name) {
+  if (!cfg.season) return true;
+  struct Season { const char* key; uint16_t from, to; };  // Monat*100 + Tag
+  static const Season seasons[] = {
+      {"halloween", 1015, 1101}, {"weihnacht", 1201, 1227}, {"xmas", 1201, 1227},
+      {"silvester", 1230, 102},  {"neujahr", 1230, 102},
+  };
+  for (auto& s : seasons) {
+    if (name.indexOf(s.key) < 0) continue;
+    time_t now = time(nullptr);
+    if (now < 1700000000) return false;
+    struct tm t;
+    localtime_r(&now, &t);
+    uint16_t d = (t.tm_mon + 1) * 100 + t.tm_mday;
+    return s.from <= s.to ? (d >= s.from && d <= s.to) : (d >= s.from || d <= s.to);
+  }
+  return true;
+}
+
+void playerBlockGif(const String& name) { blockedGif = name; }
+String playerBlockedGif() { return blockedGif; }
+
+// Nachts "Schlafen" oder "Display aus" -> keine Playlist, keine Uhr
+static bool quietNight() { return nightActive && cfg.nightAction != NIGHT_DIM; }
 
 static void applyBrightness() {
   uint8_t pct = cfg.brightness;
@@ -264,10 +385,12 @@ static void applyBrightness() {
   uint32_t s = (uint32_t)pct * pct * 256 / 10000;
   dimScale = s < 8 ? 8 : (s > 256 ? 256 : s);
 #endif
+  lutDirty = true;
 }
 
 void playerApplyDisplay() {
   PLOCK;
+  tft.setSpiClock(cfg.spiMhz ? cfg.spiMhz * 1000000UL : TFT_SPI_HZ);
   tft.setRotation(cfg.rotation & 3);
   applyBrightness();
   tft.fillScreen(TFT_BLACK);
@@ -286,6 +409,7 @@ static void closeGif() {
 
 // Uhr anzeigen (durationMs = 0: unbegrenzt). Nutzt den GIF-Framepuffer als Zeichenflaeche.
 static bool enterClock(uint32_t durationMs) {
+  fadeOut();
   closeGif();
   if (!clockFaceStart(gif, frameBuf, sizeof(frameBuf), dimScale)) {
     Serial.println("[Uhr] Start fehlgeschlagen");
@@ -295,12 +419,16 @@ static bool enterClock(uint32_t durationMs) {
   clockUntil = durationMs ? millis() + durationMs : 0;
   if (clockUntil == 0 && durationMs) clockUntil = 1;
   curName = "";
-  nextFrameAt = millis();
+  nextFrameAt = clockTick = millis();
   Serial.printf("[Uhr] an (%s)\n", durationMs ? "im Wechsel" : "dauerhaft");
   return true;
 }
 
-static void drawCentered(const String& s, int y, const lgfx::IFont* f, uint16_t col) {
+static void drawCentered(String s, int y, const lgfx::IFont* f, uint16_t col) {
+  // die eingebauten Schriften kennen keine Umlaute
+  static const char* uml[][2] = {{"\xC3\xA4", "ae"}, {"\xC3\xB6", "oe"}, {"\xC3\xBC", "ue"}, {"\xC3\x84", "Ae"},
+                                 {"\xC3\x96", "Oe"}, {"\xC3\x9C", "Ue"}, {"\xC3\x9F", "ss"}};
+  for (auto& u : uml) s.replace(u[0], u[1]);
   tft.setFont(f);
   tft.setTextColor(col);
   tft.setTextDatum(textdatum_t::middle_center);
@@ -317,10 +445,21 @@ static void showNoGifs() {
 }
 
 static bool openGif(const String& name) {
+  if (!gifExists(name)) {
+    closeGif();
+    return false;
+  }
+  fadeOut();
   closeGif();
-  if (!gifExists(name)) return false;
+  strlcpy(rtcLastGif, name.c_str(), sizeof(rtcLastGif));
+  struct Done { ~Done() { rtcLastGif[0] = 0; } } done;
   String p = pathOf(name);
-  bool raw = gifHasLocalPalette(p);
+  int kind = gifCheck(p);
+  if (kind < 0) {
+    Serial.printf("[GIF] %s ist defekt\n", name.c_str());
+    return false;
+  }
+  bool raw = kind == 1;
   if (!gif.open(p.c_str(), cbOpen, cbClose, cbRead, cbSeek, raw ? cbDrawRaw : cbDraw)) {
     Serial.printf("[GIF] Kann %s nicht oeffnen (Fehler %d)\n", name.c_str(), gif.getLastError());
     return false;
@@ -344,6 +483,11 @@ static bool openGif(const String& name) {
   offX = (DISPLAY_W - cw) / 2;
   offY = (DISPLAY_H - ch) / 2;
   if (cw < DISPLAY_W || ch < DISPLAY_H) tft.fillScreen(TFT_BLACK);
+  rawMode = raw;
+  firstFrame = true;
+  fade = raw ? 256 : 0;  // erstes Bild schwarz zeichnen, dann einblenden
+  lutDirty = true;
+  stripLines = 0;
   isOpen = true;
   curName = name;
   nextFrameAt = millis();
@@ -356,9 +500,10 @@ static String pickNext(const String& after, bool random) {
   auto files = listGifs();
   std::vector<String> pl;
   for (auto& f : files)
-    if (cfg.inPlaylist(f.name)) pl.push_back(f.name);
+    if (cfg.inPlaylist(f.name) && playerSeasonOk(f.name) && f.name != blockedGif) pl.push_back(f.name);
   if (pl.empty())
-    for (auto& f : files) pl.push_back(f.name);  // Notfall: alles
+    for (auto& f : files)
+      if (f.name != blockedGif) pl.push_back(f.name);  // Notfall: alles
   if (pl.empty()) return "";
   if (pl.size() == 1) return pl[0];
   if (random) {
@@ -369,9 +514,21 @@ static String pickNext(const String& after, bool random) {
     }
     return n;
   }
-  for (size_t i = 0; i < pl.size(); i++)
-    if (pl[i] == after) return pl[(i + 1) % pl.size()];
+  // naechster Name im Alphabet - klappt auch, wenn "after" selbst nicht (mehr)
+  // in der Liste steht, z. B. weil es geloescht wurde
+  for (auto& n : pl)
+    if (n > after) return n;
   return pl[0];
+}
+
+static void sleepDisplay() {
+  closeGif();
+  tft.fillScreen(TFT_BLACK);
+#if TFT_BL >= 0
+  tft.setBrightness(0);
+#endif
+  tft.sleep();
+  displayAsleep = true;
 }
 
 static void wakeDisplay() {
@@ -384,13 +541,13 @@ static void wakeDisplay() {
 
 static void startSomething() {
   if (nightActive) {
-    if (cfg.nightAction == NIGHT_OFF) return;
-    if (cfg.nightAction == NIGHT_GIF && openGif(cfg.nightGif)) return;
+    if (cfg.nightAction == NIGHT_OFF) return sleepDisplay();
+    if (cfg.nightAction == NIGHT_GIF && cfg.nightGif != blockedGif && openGif(cfg.nightGif)) return;
   }
   // Uhr-Modus "immer"
   if (cfg.clockMode == CLOCK_ALWAYS && enterClock(0)) return;
   // gewuenschte Datei, sonst Playlist
-  if (openGif(cfg.current)) return;
+  if (cfg.current != blockedGif && openGif(cfg.current)) return;
   String n = pickNext(cfg.current, false);
   for (int tries = 0; tries < 8 && n.length(); tries++) {
     if (openGif(n)) return;
@@ -409,6 +566,7 @@ void playerBegin() {
   if (!pmtx) pmtx = xSemaphoreCreateRecursiveMutex();
   PLOCK;
   gif.begin(GIF_PALETTE_RGB565_BE);
+  buildBands();
   playerApplyDisplay();
   shownSince = millis();
   startSomething();
@@ -428,13 +586,15 @@ bool playerPlay(const String& name, bool remember) {
   PLOCK;
   if (!gifExists(name)) return false;
   holding = false;
+  suspended = false;
   wakeDisplay();
   if (remember && cfg.current != name) {
     cfg.current = name;
     settingsSave();
   }
   shownSince = millis();
-  if (nightActive && remember) {
+  if (name == blockedGif) blockedGif = "";  // Nutzer will es noch einmal versuchen
+  if (quietNight() && remember) {
     // manuelle Auswahl hat Vorrang - bis zum naechsten Ende der Nachtruhe
     nightOverride = true;
     nightActive = false;
@@ -450,7 +610,7 @@ void playerShowClock() {
   holding = false;
   wakeDisplay();
   shownSince = millis();
-  enterClock(cfg.clockMode == CLOCK_ALWAYS ? 0 : (uint32_t)cfg.clockSecs * 1000UL);
+  enterClock(cfg.clockMode == CLOCK_ALWAYS && !quietNight() ? 0 : (uint32_t)cfg.clockSecs * 1000UL);
 }
 
 void playerApplyClockMode() {
@@ -469,10 +629,22 @@ void playerApplyClockMode() {
 
 bool playerClockActive() { return clockActive; }
 
+void playerApplyBrightness() {
+  PLOCK;
+  applyBrightness();
+  if (displayAsleep || holding) return;
+  if (isOpen && !rawMode) repaint();
+  else playerRestart();
+}
+
+void playerWebBusy(bool busy) { webBusy = busy; }
+
 void playerRestart() {
   PLOCK;
   if (isOpen && curName.length()) {
-    openGif(curName);
+    String n = curName;
+    closeGif();  // ohne Ausblenden
+    openGif(n);
   } else if (clockActive) {  // Uhr mit neuer Helligkeit/Drehung neu zeichnen
     uint32_t rest = clockUntil ? max<int32_t>((int32_t)(clockUntil - millis()), 1000) : 0;
     enterClock(rest);
@@ -491,10 +663,11 @@ void playerSuspend() {
   suspended = true;
 }
 
-void playerResume() {
+void playerResume(bool keepMessage) {
   PLOCK;
   suspended = false;
-  if (!holding) startSomething();
+  if (!keepMessage) holding = false;
+  if (!holding && !isOpen && !clockActive) startSomething();
 }
 
 void playerSetNight(bool active) {
@@ -504,22 +677,20 @@ void playerSetNight(bool active) {
   if (active == nightActive) return;
   nightActive = active;
   Serial.printf("[Nacht] %s\n", active ? "Beginn" : "Ende");
+  if (holding || suspended) {  // Meldung/Upload laeuft: danach entscheidet startSomething()
+    applyBrightness();
+    return;
+  }
   if (active && cfg.nightAction == NIGHT_OFF) {
-    closeGif();
-    tft.fillScreen(TFT_BLACK);
-#if TFT_BL >= 0
-    tft.setBrightness(0);
-#endif
-    tft.sleep();
-    displayAsleep = true;
+    fadeOut();
+    sleepDisplay();
     return;
   }
   wakeDisplay();
+  // Dimmen laesst die laufende Animation einfach weiterlaufen
+  if (cfg.nightAction == NIGHT_DIM && (clockActive || (isOpen && curName != cfg.nightGif))) return playerApplyBrightness();
   applyBrightness();
-  if (!holding && !suspended) {
-    closeGif();
-    startSomething();
-  }
+  startSomething();
 }
 
 bool playerNightActive() { return nightActive; }
@@ -548,6 +719,21 @@ void playerShowMessage(const String& title, const String& l1, const String& l2, 
   holdUntil = millis() + ms;
 }
 
+void playerShowProgress(int pct) {
+  PLOCK;
+  if (!holding) return;
+  static int last = -1;
+  pct = constrain(pct, 0, 100);
+  if (pct == last) return;
+  int from = pct > last ? max(last, 0) : 0;
+  last = pct;
+  // Ring von oben im Uhrzeigersinn (LovyanGFX: 0 Grad = 3 Uhr)
+  float a0 = from * 3.6f, a1 = pct * 3.6f;
+  if (a0 < 90 && a1 > a0) tft.fillArc(120, 120, 118, 109, 270 + a0, 270 + min(a1, 90.0f), 0xFD20);
+  if (a1 > 90) tft.fillArc(120, 120, 118, 109, max(a0, 90.0f) - 90, a1 - 90, 0xFD20);
+  holdUntil = millis() + 30000;
+}
+
 String playerCurrent() {
   PLOCK;
   return isOpen ? curName : String("");
@@ -556,29 +742,29 @@ float playerFps() { return fps; }
 bool playerTurbo() { return turboBuf != nullptr; }
 uint32_t playerLastDecodeMs() { return lastDecode; }
 
+// ein Hamster rennt im Rad etwa 0,8 m/s; beim Sprint doppelt so schnell
 static void addOdometer(int frameDelayMs) {
   if (!isRunningAnimation(curName)) return;
-  // ein Hamster rennt im Rad etwa 0,8 m/s; beim Sprint doppelt so schnell
-  double v = 0.8 * cfg.speed / 100.0;
-  if (curName.indexOf("sprint") >= 0) v *= 2;
-  odoPending += v * frameDelayMs / 1000.0 * 100.0 / cfg.speed;  // v * reale Abspielzeit
+  odoPending += (curName.indexOf("sprint") >= 0 ? 1.6 : 0.8) * frameDelayMs / 1000.0;
 }
 
 void playerFlushOdometer(bool force) {
   PLOCK;
-  if (odoPending <= 0) return;
   time_t now = time(nullptr);
   struct tm lt;
   localtime_r(&now, &lt);
-  if (now > 1700000000 && lt.tm_yday != cfg.odoDay) {
+  if (now > 1700000000 && lt.tm_yday != cfg.odoDay) {  // neuer Tag
     cfg.odoDay = lt.tm_yday;
     cfg.odoToday = 0;
   }
   cfg.odoTotal += odoPending;
   cfg.odoToday += odoPending;
   odoPending = 0;
+  static double saved = -1;
+  if (cfg.odoTotal == saved) return;
   if (force || millis() - odoLastSave > 10UL * 60 * 1000) {
     settingsSaveOdo();
+    saved = cfg.odoTotal;
     odoLastSave = millis();
   }
 }
@@ -590,8 +776,10 @@ void playerLoop() {
   if (holding) {
     if ((int32_t)(now - holdUntil) < 0) return;
     holding = false;
-    tft.fillScreen(TFT_BLACK);
-    if (!suspended) startSomething();
+    if (!suspended) {
+      tft.fillScreen(TFT_BLACK);
+      startSomething();
+    }
   }
   if (suspended || displayAsleep) return;
 
@@ -599,6 +787,10 @@ void playerLoop() {
     if (clockUntil && (int32_t)(now - clockUntil) >= 0) {
       // Uhr-Zeit im Wechsel vorbei -> naechste Animation
       shownSince = now;
+      if (quietNight()) {  // Uhr wurde nachts von Hand gezeigt
+        startSomething();
+        return;
+      }
       String n = cfg.mode == MODE_SINGLE ? cfg.current : pickNext(cfg.current, cfg.mode == MODE_SHUFFLE);
       closeGif();
       if (n.length() && openGif(n)) {
@@ -611,6 +803,13 @@ void playerLoop() {
     if ((int32_t)(now - nextFrameAt) < 0) return;
     uint32_t w = clockFaceStep(gif);
     nextFrameAt = millis() + w;
+    odoPending += 0.8 * (now - clockTick) / 1000.0;  // auch in der Uhr wird gelaufen
+    clockTick = now;
+    static uint32_t lastFlush = 0;
+    if (now - lastFlush > 5000) {
+      lastFlush = now;
+      playerFlushOdometer(false);
+    }
     return;
   }
 
@@ -627,12 +826,20 @@ void playerLoop() {
 
   int delayMs = 0;
   uint32_t t0 = millis();
+  strlcpy(rtcLastGif, curName.c_str(), sizeof(rtcLastGif));
   tft.startWrite();
   int rc = gif.playFrame(false, &delayMs);
+  rtcLastGif[0] = 0;
   flushStrip();
   tft.waitDMA();
   tft.endWrite();
   lastDecode = millis() - t0;
+  if (firstFrame && rc >= 0) {
+    firstFrame = false;
+    if (!rawMode) fadeSteps(0, 256);
+    fade = 256;
+    t0 = millis();
+  }
 
   if (rc < 0) {
     Serial.printf("[GIF] Dekodierfehler in %s (%d)\n", curName.c_str(), gif.getLastError());
@@ -656,13 +863,13 @@ void playerLoop() {
   }
 
   // Ende eines Durchlaufs -> ggf. zur Uhr oder naechsten Animation wechseln
-  if (rc == 0 && !nightActive && cfg.clockMode == CLOCK_ALWAYS && returnClockAt &&
+  if (rc == 0 && !quietNight() && cfg.clockMode == CLOCK_ALWAYS && returnClockAt &&
       (int32_t)(now - returnClockAt) >= 0) {
     returnClockAt = 0;
     enterClock(0);
     return;
   }
-  if (rc == 0 && !nightActive && (cfg.mode != MODE_SINGLE || cfg.clockMode == CLOCK_ROTATE) &&
+  if (rc == 0 && !quietNight() && (cfg.mode != MODE_SINGLE || cfg.clockMode == CLOCK_ROTATE) &&
       cfg.clockMode != CLOCK_ALWAYS) {
     if (now - shownSince >= (uint32_t)cfg.interval * 60000UL) {
       shownSince = now;
@@ -687,13 +894,19 @@ static uint32_t playerIdleMs() {
   if (holding) w = (int32_t)(holdUntil - now);
   else if (suspended || displayAsleep || (!isOpen && !clockActive)) w = 50;
   else w = (int32_t)(nextFrameAt - now);
-  if (w < 2) w = 2;  // immer kurz abgeben, damit WLAN/Webserver drankommen
+  // Immer etwas abgeben, damit WLAN/Webserver drankommen. Laedt gerade jemand
+  // die Web-Oberflaeche, bekommt der Webserver einen garantierten Anteil.
+  int32_t least = webBusy ? constrain((int32_t)lastDecode / 2, 6, 20) : max<int32_t>(2, lastDecode / 10);
+  if (w < least) w = least;
   if (w > 50) w = 50;
   return (uint32_t)w;
 }
 
 static void playerTask(void*) {
+  // Haengt sich der Dekoder an einer kaputten Datei auf, startet der Watchdog neu
+  esp_task_wdt_add(nullptr);
   for (;;) {
+    esp_task_wdt_reset();
     playerLoop();
     vTaskDelay(pdMS_TO_TICKS(playerIdleMs()));
   }

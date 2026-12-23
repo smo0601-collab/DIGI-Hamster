@@ -22,6 +22,9 @@ static uint32_t apSince = 0;
 static bool apActive = false;
 static bool mdnsUp = false;
 static uint32_t restartAt = 0;
+static uint32_t lostSince = 0;      // WLAN weg seit ...
+static bool greeted = false;        // IP-Adresse nach dem Start schon gezeigt
+static bool wiped = false;          // Werksreset: Kilometerstand nicht zurueckschreiben
 static String apName;
 
 // Upload-Zustand
@@ -46,6 +49,23 @@ String netIp() {
 }
 
 bool netTimeValid() { return time(nullptr) > 1700000000; }
+
+// Belegter Speicher: LittleFS muss dafuer das ganze Dateisystem durchgehen und
+// blockiert solange die Animation -> nur neu ermitteln, wenn sich etwas aendert.
+static size_t fsUsedCache = 0;
+static size_t fsUsed() {
+  if (!fsUsedCache) fsUsedCache = LittleFS.usedBytes();
+  return fsUsedCache;
+}
+static void fsChanged() { fsUsedCache = 0; }
+
+// Firmware-Groesse: Der Core prueft dafuer jedes Mal das komplette Image
+// (1,4 MB, SHA-256) -> einmal pro Start reicht.
+static uint32_t sketchSize() {
+  static uint32_t n = 0;
+  if (!n) n = ESP.getSketchSize();
+  return n;
+}
 
 static void sendJson(JsonDocument& doc, int code = 200) {
   String out;
@@ -125,6 +145,10 @@ static void startTime() {
 // ---------------------------------------------------------------------------
 static void startAp() {
   if (apActive) return;
+  // Dauernde Verbindungsversuche wuerden den Hotspot stoeren (nur ein Funkkanal)
+  // -> selbst steuern, netLoop() versucht es jede Minute, solange niemand verbunden ist
+  WiFi.setAutoReconnect(false);
+  WiFi.disconnect();
   WiFi.mode(cfg.wifiSsid.length() ? WIFI_AP_STA : WIFI_AP);
   WiFi.softAP(apName.c_str());   // offen - nur zur Einrichtung
   WiFi.setTxPower(txPower());
@@ -186,7 +210,21 @@ static bool authOk() {
   return server.authenticate(ADMIN_USER, cfg.adminPass.c_str());
 }
 
+// Fremde Webseiten sollen den Hamster nicht fernsteuern koennen: Browser senden
+// bei POST die Herkunft mit, sie muss zu unserer eigenen Adresse passen.
+static bool originOk() {
+  if (server.method() != HTTP_POST) return true;
+  String o = server.header("Origin");
+  if (!o.length()) return true;  // kein Browser (curl, Home Assistant ...)
+  int p = o.indexOf("://");
+  return p > 0 && o.substring(p + 3).equalsIgnoreCase(server.hostHeader());
+}
+
 static bool requireAuth() {
+  if (!originOk()) {
+    server.send(403, "application/json", "{\"ok\":false,\"error\":\"Anfrage von fremder Seite abgelehnt\"}");
+    return false;
+  }
   if (authOk()) return true;
   server.requestAuthentication(BASIC_AUTH, "DiGi Hami", "Anmeldung erforderlich (Benutzer: admin)");
   return false;
@@ -195,7 +233,9 @@ static bool requireAuth() {
 // Handler nur nach erfolgreicher Anmeldung ausfuehren
 static WebServer::THandlerFunction guarded(void (*h)()) {
   return [h]() {
+    playerWebBusy(true);
     if (requireAuth()) h();
+    playerWebBusy(false);
   };
 }
 
@@ -203,8 +243,11 @@ static WebServer::THandlerFunction guarded(void (*h)()) {
 //  HTTP-Handler
 // ---------------------------------------------------------------------------
 static void hIndex() {
-  server.sendHeader("Content-Encoding", "gzip");
+  // Seite unveraendert? Dann reicht ein "304" statt 20 KB.
   server.sendHeader("Cache-Control", "no-cache");
+  server.sendHeader("ETag", INDEX_HTML_ETAG);
+  if (server.header("If-None-Match") == INDEX_HTML_ETAG) return server.send(304);
+  server.sendHeader("Content-Encoding", "gzip");
   server.send_P(200, "text/html; charset=utf-8", (const char*)INDEX_HTML_GZ, INDEX_HTML_GZ_LEN);
 }
 
@@ -216,8 +259,11 @@ static void hStatus() {
   d["uptime"] = millis() / 1000;
   d["heap"] = ESP.getFreeHeap();
   d["heapMin"] = ESP.getMinFreeHeap();
+  d["heapBlock"] = ESP.getMaxAllocHeap();
+  d["reset"] = (int)esp_reset_reason();
+  d["blocked"] = playerBlockedGif();
   d["fsTotal"] = LittleFS.totalBytes();
-  d["fsUsed"] = LittleFS.usedBytes();
+  d["fsUsed"] = fsUsed();
   d["current"] = playerCurrent();
   d["fps"] = round(playerFps() * 10) / 10.0;
   d["decodeMs"] = playerLastDecodeMs();
@@ -248,7 +294,7 @@ static void hStatus() {
   d["auth"] = !cfg.adminPass.isEmpty();
   d["chip"] = ESP.getChipModel();
   d["flash"] = ESP.getFlashChipSize();
-  d["sketch"] = ESP.getSketchSize();
+  d["sketch"] = sketchSize();
   d["sketchFree"] = ESP.getFreeSketchSpace();
   sendJson(d);
 }
@@ -261,16 +307,19 @@ static void hFiles() {
     o["name"] = f.name;
     o["size"] = f.size;
     o["playlist"] = cfg.inPlaylist(f.name);
+    if (!playerSeasonOk(f.name)) o["pause"] = true;  // Feiertag ist gerade nicht
   }
   d["fsTotal"] = LittleFS.totalBytes();
-  d["fsUsed"] = LittleFS.usedBytes();
+  d["fsUsed"] = fsUsed();
   d["current"] = playerCurrent();
   sendJson(d);
 }
 
 static void hGetSettings() {
   JsonDocument d;
+  playerLock();  // cfg.current aendert auch der Animations-Task
   cfg.toJson(d.to<JsonObject>());
+  playerUnlock();
   d["backlightPin"] = TFT_BL;
   sendJson(d);
 }
@@ -283,7 +332,8 @@ static void hPostSettings() {
   if (cfg.fromJson(body.as<JsonVariantConst>())) settingsSave();
   playerUnlock();
   if (before.txPower != cfg.txPower) WiFi.setTxPower(txPower());
-  bool display = before.rotation != cfg.rotation || before.brightness != cfg.brightness;
+  bool display = before.rotation != cfg.rotation || before.spiMhz != cfg.spiMhz;
+  bool bright = before.brightness != cfg.brightness;
   bool night = before.nightEnabled != cfg.nightEnabled || before.nightStart != cfg.nightStart ||
                before.nightEnd != cfg.nightEnd || before.nightAction != cfg.nightAction ||
                before.nightDim != cfg.nightDim || before.nightGif != cfg.nightGif;
@@ -305,6 +355,8 @@ static void hPostSettings() {
     playerApplyDisplay();
     // kompletten Frame neu zeichnen (sonst bleiben unveraenderte Bereiche schwarz)
     playerRestart();
+  } else if (bright) {
+    playerApplyBrightness();
   }
   hGetSettings();
 }
@@ -327,6 +379,7 @@ static void hDelete() {
   bool wasCurrent = playerCurrent() == n;
   if (wasCurrent) playerSuspend();
   LittleFS.remove(String(GIF_DIR) + "/" + n);
+  fsChanged();
   if (wasCurrent) {
     playerNext();
     playerResume();
@@ -351,6 +404,7 @@ static void hReboot() {
 
 static void hFactory() {
   settingsFactoryReset();
+  wiped = true;
   sendOk("Werkseinstellungen - Neustart");
   scheduleRestart(800);
 }
@@ -432,7 +486,8 @@ static void hUploadChunk() {
       return;
     }
     upName = server.hasArg("name") ? cleanName(server.arg("name")) : cleanName(up.filename);
-    size_t freeB = LittleFS.totalBytes() - LittleFS.usedBytes();
+    fsChanged();
+    size_t freeB = LittleFS.totalBytes() - fsUsed(), reallyFree = freeB;
     size_t len = server.clientContentLength();
     // vorhandene Datei gleichen Namens zaehlt als frei
     String final = String(GIF_DIR) + "/" + upName;
@@ -446,7 +501,10 @@ static void hUploadChunk() {
       return;
     }
     playerSuspend();
+    playerShowMessage("Neue Animation", upName.substring(0, upName.length() - 4), "wird geladen", 30000);
     LittleFS.remove(TMP_UPLOAD);
+    // Alte Fassung vorab loeschen, wenn beide zusammen nicht passen
+    if (len + 8192 > reallyFree) LittleFS.remove(final);
     upFile = LittleFS.open(TMP_UPLOAD, "w");
     if (!upFile) upError = "Datei kann nicht angelegt werden";
     Serial.printf("[Upload] %s (%u Bytes)\n", upName.c_str(), (unsigned)len);
@@ -458,6 +516,7 @@ static void hUploadChunk() {
       LittleFS.remove(TMP_UPLOAD);
     }
     upBytes += up.currentSize;
+    if (server.clientContentLength() > 0) playerShowProgress(upBytes * 100ULL / server.clientContentLength());
   } else if (up.status == UPLOAD_FILE_END) {
     if (upFile) upFile.close();
     if (upError.length()) {
@@ -486,16 +545,17 @@ static void hUploadChunk() {
   } else if (up.status == UPLOAD_FILE_ABORTED) {
     if (upFile) upFile.close();
     LittleFS.remove(TMP_UPLOAD);
+    // Bei einem Abbruch ruft der Server hUploadDone() nicht mehr auf
+    if (upError.isEmpty()) playerResume();
     upError = "Upload abgebrochen";
+    fsChanged();
   }
 }
 
 static void hUploadDone() {
   bool ok = upError.isEmpty();
-  if (ok && server.hasArg("play") && server.arg("play") == "1") {
-    playerPlay(upName, true);
-  }
-  playerResume();
+  fsChanged();
+  if (!(ok && server.arg("play") == "1" && playerPlay(upName, true))) playerResume();
   if (!ok) return sendErr(400, upError);
   JsonDocument d;
   d["ok"] = true;
@@ -521,6 +581,8 @@ static void hOtaChunk() {
   } else if (up.status == UPLOAD_FILE_WRITE) {
     if (otaError.length()) return;
     if (Update.write(up.buf, up.currentSize) != up.currentSize) otaError = Update.errorString();
+    if (server.clientContentLength() > 0)
+      playerShowProgress((up.totalSize + up.currentSize) * 100ULL / server.clientContentLength());
   } else if (up.status == UPLOAD_FILE_END) {
     if (otaError.isEmpty()) {
       if (Update.end(true)) otaOk = true;
@@ -530,6 +592,10 @@ static void hOtaChunk() {
     }
   } else if (up.status == UPLOAD_FILE_ABORTED) {
     Update.abort();
+    if (otaError.isEmpty()) {
+      playerShowMessage("Update", "abgebrochen", "alte Version bleibt", 5000);
+      playerResume(true);
+    }
     otaError = "abgebrochen";
   }
 }
@@ -537,7 +603,7 @@ static void hOtaChunk() {
 static void hOtaDone() {
   if (!otaOk) {
     playerShowMessage("Update", "fehlgeschlagen", otaError, 5000);
-    playerResume();
+    playerResume(true);
     return sendErr(400, "Update fehlgeschlagen: " + otaError);
   }
   playerFlushOdometer(true);
@@ -594,8 +660,8 @@ static void setupRoutes() {
   server.on("/api/update", HTTP_POST, guarded(hOtaDone), hOtaChunk);
   server.on(UriBraces("/gifs/{}"), HTTP_GET, guarded(hGif));
   server.onNotFound(hNotFound);
-  const char* hdrs[] = {"Host"};
-  server.collectHeaders(hdrs, 1);
+  const char* hdrs[] = {"Origin", "If-None-Match"};
+  server.collectHeaders(hdrs, 2);
   server.begin();
 }
 
@@ -606,9 +672,13 @@ static void onConnected() {
   state = NET_STA;
   Serial.printf("[Net] Verbunden mit %s, IP %s, RSSI %d\n", cfg.wifiSsid.c_str(),
                 WiFi.localIP().toString().c_str(), WiFi.RSSI());
+  WiFi.setAutoReconnect(true);
+  WiFi.setSleep(false);  // kein Funk-Stromsparen: Web-Oberflaeche antwortet viel schneller
+  lostSince = 0;
   startMdns();
   startTime();
-  netShowInfo();
+  if (!greeted) netShowInfo();  // nur einmal pro Start, nicht nach jedem Aussetzer
+  greeted = true;
 }
 
 void netBegin() {
@@ -647,7 +717,7 @@ void netLoop() {
 
   uint32_t now = millis();
   if (restartAt && (int32_t)(now - restartAt) >= 0) {
-    playerFlushOdometer(true);
+    if (!wiped) playerFlushOdometer(true);
     ESP.restart();
   }
 
@@ -677,6 +747,21 @@ void netLoop() {
     case NET_STA:
       // AP nach erfolgreicher Verbindung schliessen, sobald niemand mehr dran ist
       if (apActive && WiFi.softAPgetStationNum() == 0 && now - apSince > 120000) stopAp();
+      if (WiFi.status() == WL_CONNECTED) {
+        lostSince = 0;
+      } else if (!lostSince) {
+        lostSince = now ? now : 1;
+        lastStaRetry = now;
+      } else if (now - lostSince > WIFI_LOST_AP_MS) {
+        Serial.println("[Net] WLAN dauerhaft weg -> Access Point");
+        state = NET_AP;
+        lostSince = 0;
+        lastStaRetry = now;
+        startAp();
+      } else if (now - lastStaRetry > 30000) {
+        lastStaRetry = now;
+        WiFi.reconnect();
+      }
       break;
   }
 }

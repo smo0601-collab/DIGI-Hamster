@@ -52,7 +52,7 @@ Der Hamster ist ein ESP32-C3, der GIF-Dateien aus seinem internen Speicher liest
 
 | | v1.0 | v2 |
 |---|---|---|
-| Animationen | 1 GIF (Video-Hamster) | 7 neue, gezeichnete Animationen + echter Hamster, beliebig erweiterbar |
+| Animationen | 1 GIF (Video-Hamster) | 13 vorinstalliert (12 gezeichnet + echter Hamster), 5 weitere in der Galerie, beliebig erweiterbar |
 | Bedienung | keine | Web-Oberfläche im Browser (Handy oder PC) |
 | Eigene GIFs | per USB und Neu-Flashen | GIFs, Bilder **und Handyvideos** per Drag-and-drop im Browser, automatisch auf 240 × 240 umgerechnet |
 | Wiedergabe | Endlosschleife | eine feste Animation, Playlist der Reihe nach oder zufällig, Tempo, Helligkeit, Drehung |
@@ -97,6 +97,10 @@ Sie sind ab Werk installiert (Ordner `data/gifs/`).
 - `extras/hami_ueberschlag.gif`: Hami läuft zu schnell und überschlägt sich (307 KB)
 - `extras/echter_hamster_fluessig.gif`: der echte Hamster mit voller Bildrate (14 statt 7 fps, 430 KB). Vorher z. B. den Überschlag löschen, damit genug Platz ist.
 - `extras/schoko_rennt.gif`: Schoko-Hamster im Beeren-Rad
+- `extras/hami_silvester.gif`: Partyhut, Sektglas und Feuerwerk (66 KB)
+- `extras/hami_geburtstag.gif`: Hami mit Torte, Kerzen und Konfetti (47 KB)
+
+Ab v2.4.0 brauchst du die Dateien nicht mehr herunterzuladen: *Animationen → Mehr Animationen* zeigt sie alle an.
 
 ### Deinen eigenen Hamster aufs Display bringen
 
@@ -188,13 +192,15 @@ Neue Versionen erscheinen unter **[Releases](../../releases)**. Zu jedem Release
 | `DiGi-Hami-Animationen-v….bin` | Dateisystem mit den Animationen (esptool, ab Adresse `0x2D0000`) |
 | `DiGi-Hami-Arduino-Sketch-v….zip` | der Sketch für die Arduino IDE |
 
-**Update über die Web-Oberfläche:**
+**Mit einem Klick (ab v2.4.0):** *System → Firmware-Update → Nach Updates suchen*, dann bestätigen. Der Browser lädt die Datei aus diesem Repository und spielt sie ein. Das geht nur, solange das Repository öffentlich ist.
+
+**Mit einer Datei:**
 1. `DiGi-Hami-Update-v….bin` vom neuesten Release herunterladen.
 2. Web-Oberfläche → **System → Firmware-Update → Update-Datei auswählen**.
 3. Die Oberfläche prüft die Datei und zeigt die Version an („DiGi Hami v2.2.0 installieren? Installiert: v2.1.0“). Bestätigen.
 4. Nach dem Hochladen startet der Hamster neu und die Seite lädt sich selbst neu. Einstellungen, WLAN, Passwort und Animationen bleiben erhalten.
 
-Die falsche Datei erwischt? Die Web-Oberfläche lehnt die Komplett-Datei, das Animationen-Image und Firmware für andere Chips ab, bevor etwas hochgeladen wird. Bricht ein Update ab, startet der Hamster einfach mit der alten Version weiter.
+Die falsche Datei erwischt? Die Web-Oberfläche lehnt die Komplett-Datei, das Animationen-Image und Firmware für andere Chips ab, bevor etwas hochgeladen wird. Bricht ein Update ab, läuft der Hamster einfach mit der alten Version weiter. Startet eine neue Firmware nicht richtig, kehrt das Gerät nach dem Absturz von selbst zur vorherigen zurück.
 
 > **Einmalig ab v2.2.0:** Für Updates über WLAN braucht der Hamster zwei Firmware-Plätze im Speicher. Geräte, die vorher mit der Arduino IDE („No OTA“) oder einer älteren Version geflasht wurden, müssen **einmal per USB** neu geflasht werden: Arduino IDE mit *Partition Scheme: Custom* + „Upload LittleFS“, oder `DiGi-Hami-Komplett` + `DiGi-Hami-Animationen` per esptool. Danach geht jedes weitere Update über die Web-Oberfläche.
 
@@ -208,7 +214,7 @@ Die falsche Datei erwischt? Die Web-Oberfläche lehnt die Komplett-Datei, das An
    - **http://digihami.local** (Name änderbar unter System), oder
    - der angezeigten IP-Adresse, z. B. `http://192.168.178.57`
 
-Findet der Hamster dein WLAN später einmal nicht, öffnet er automatisch wieder den Einrichtungs-Hotspot und versucht es im Hintergrund jede Minute erneut.
+Findet der Hamster dein WLAN später einmal nicht, öffnet er automatisch wieder den Einrichtungs-Hotspot und versucht es im Hintergrund jede Minute erneut. Fällt das WLAN im Betrieb länger als 5 Minuten aus, passiert dasselbe.
 
 ---
 
@@ -219,16 +225,18 @@ Findet der Hamster dein WLAN später einmal nicht, öffnet er automatisch wieder
 Oben siehst du live, was gerade auf dem Display läuft, dazu den Kilometerzähler und die Knöpfe *Nächste Animation* und *Winken* (zeigt Name und IP kurz auf dem Display, praktisch zum Wiederfinden).
 
 **Animationen**
-- GIFs, PNGs, JPGs, WebPs oder **Videos** (MP4, MOV, WebM) ins Feld ziehen bzw. antippen. Alles, was größer als 240 × 240 ist, wird **direkt im Browser umgerechnet** (Chrome und Edge können auch animierte GIFs umrechnen). Dabei hast du die Wahl zwischen „Kreis füllen“ und „Ganz zeigen“.
+- GIFs, PNGs, JPGs, WebPs oder **Videos** (MP4, MOV, WebM) ins Feld ziehen bzw. antippen. Alles, was größer als 240 × 240 ist, wird **direkt im Browser umgerechnet** (auch animierte GIFs, in jedem aktuellen Browser). Dabei hast du die Wahl zwischen „Kreis füllen“ und „Ganz zeigen“.
 - Auf ein Bild tippen spielt es sofort ab.
 - Mit der Häkchen-Taste nimmst du eine Animation in die Playlist auf oder heraus. Schlafen und Hallo sind anfangs nicht in der Playlist.
 - Der Speicherbalken zeigt, wie viel Platz noch frei ist.
+- **Mehr Animationen:** Galerie mit weiteren Hamis aus diesem Repository, ein Tipp installiert sie. Der Browser braucht dafür Internet.
+- Hat eine Animation das Gerät zweimal zum Absturz gebracht, wird sie gesperrt und markiert. Antippen startet sie trotzdem noch einmal.
 
-**Wiedergabe:** *Nur eine*, *Der Reihe nach* oder *Zufällig*; Uhr aus, im Wechsel oder immer. Dazu der Wechsel-Takt in Minuten (gewechselt wird immer am Ende eines Durchlaufs), das Tempo (25–300 %), die Helligkeit und die Drehung (0/90/180/270°, falls das Display schief im Rad sitzt).
+**Wiedergabe:** *Nur eine*, *Der Reihe nach* oder *Zufällig*; Uhr aus, im Wechsel oder immer. Dazu der Wechsel-Takt in Minuten (gewechselt wird immer am Ende eines Durchlaufs), das Tempo (25–300 %), die Helligkeit und die Drehung (0/90/180/270°, falls das Display schief im Rad sitzt). Mit **Feiertage beachten** laufen in der Playlist Halloween (15.10.–1.11.), Weihnachten (1.–27.12.) und Silvester (30.12.–2.1.) nur zur passenden Zeit. Von Hand startest du sie jederzeit. Der **Display-Takt** (80 MHz) macht Animationen flüssiger, braucht aber kurze Kabel.
 
 **Nachtruhe:** Zeitraum (z. B. 22:00 bis 07:00) und was nachts passiert: *Schlafen* (Schlaf-Animation), *Dimmen* oder *Display aus*. Braucht WLAN mit Internet, weil die Uhrzeit per NTP geholt wird. Startest du nachts von Hand eine Animation, hat das Vorrang bis zum Ende der Nachtruhe.
 
-**System:** Name des Hamsters, Netzwerkname (`xyz.local`), WLAN, Zugriffsschutz, Firmware-Update, Neustart, Werkseinstellungen (die GIFs bleiben dabei erhalten) und Geräte-Infos wie RAM, Bildrate und Speicher.
+**System:** Name des Hamsters, Netzwerkname (`xyz.local`), WLAN, Zugriffsschutz, Firmware-Update, Einstellungen sichern/wiederherstellen (als Datei), Neustart, Werkseinstellungen (die GIFs bleiben dabei erhalten) und Geräte-Infos wie RAM, Bildrate, Speicher und Grund des letzten Starts.
 
 ### Uhr mit Datum
 
@@ -267,6 +275,7 @@ Geschützt ist danach alles: die Seite, alle Einstellungen, Uploads, das Firmwar
 | Drücken | Wirkung |
 |---|---|
 | kurz | nächste Animation |
+| zweimal kurz | Uhr zeigen |
 | 2 Sekunden | Info-Bildschirm mit IP-Adresse und QR-Code |
 | 10 Sekunden | WLAN-Zugangsdaten und Web-Passwort löschen, Neustart in den Einrichtungsmodus |
 
@@ -300,10 +309,9 @@ Einstellbar in `platformio.ini` unter `build_flags` (Details in `src/config.h`):
 | Flag | Wirkung |
 |---|---|
 | `-DTFT_BL=10` | BLK-Pin an GPIO10 → echte Helligkeitsregelung per PWM statt Software-Dimmen |
-| `-DTFT_SPI_HZ=80000000` | 80 MHz SPI: flüssiger, braucht aber kurze, saubere Leitungen (Standard 40 MHz) |
+| `-DTFT_SPI_HZ=80000000` | ändert den Standard-Takt des Displays (ab Werk 40 MHz) auf 80 MHz. Einfacher: *Wiedergabe → Display-Takt*, ohne neu zu kompilieren |
 | `-DTFT_INVERT=0` / `-DTFT_BGR=1` | falls Farben invertiert oder Rot/Blau vertauscht sind |
 | `-DWIFI_TX_POWER=WIFI_POWER_15dBm` | höhere Sendeleistung (Standard 8,5 dBm, siehe Fehlerbehebung) |
-| `-DHAMI_NO_TURBO` | Turbo-Dekoder nie benutzen (spart RAM) |
 
 ---
 
@@ -314,30 +322,34 @@ Einstellbar in `platformio.ini` unter `build_flags` (Details in `src/config.h`):
 | Display bleibt schwarz, Upload ok | Verkabelung prüfen; bei manchen Modulen **BLK → 3V3** verbinden |
 | „Keine Animation“ auf dem Display | Dateisystem fehlt → *Upload Filesystem Image*, oder GIFs per Web-Oberfläche hochladen |
 | Farben falsch (Negativ / Rot-Blau vertauscht) | `-DTFT_INVERT=0` bzw. `-DTFT_BGR=1` setzen |
-| Bildstörungen / Flackern | Kabel kürzer oder fester stecken; `TFT_SPI_HZ` nicht über 40 MHz |
-| Animation ruckelt | Unter *System → Gerät* stehen Bildrate und ms/Frame. Liegen die ms/Frame über der GIF-Framedauer (~50 ms), ist der Dekoder am Limit: `TFT_SPI_HZ` auf 80 MHz (kurze Kabel), oder im Tab *Wiedergabe* das Tempo senken |
+| Bildstörungen / Flackern | Kabel kürzer oder fester stecken; unter *Wiedergabe → Display-Takt* 40 MHz einstellen |
+| Animation ruckelt | Unter *System → Gerät* stehen Bildrate und ms/Frame. Liegen die ms/Frame über der GIF-Framedauer (~50 ms), ist der Dekoder am Limit: *Wiedergabe → Display-Takt* auf 80 MHz (kurze Kabel), oder im Tab *Wiedergabe* das Tempo senken |
 | Web-Oberfläche lädt langsam | Beim ersten Aufruf lädt der Browser die Vorschaubilder einmalig, danach kommen sie aus dem Cache. Bei schwachem Signal unter *System → WLAN → Sendeleistung* eine höhere Stufe wählen |
 | WLAN verbindet nicht | Die C3 Super Mini hat eine schwache Antenne; die Firmware nutzt deshalb 8,5 dBm. 2,4-GHz-Netz prüfen (5 GHz geht nicht), näher an den Router |
 | Passwort vergessen | BOOT-Taste 10 Sekunden halten: löscht Passwort und WLAN-Daten |
 | Browser fragt nach Benutzer/Passwort | Benutzer ist `admin`, das Passwort hast du unter *System → Zugriffsschutz* gesetzt |
 | `digihami.local` geht nicht | Manche Android-Geräte kennen kein mDNS → IP-Adresse nutzen (BOOT 2 s drücken zeigt sie an) |
 | Nachtruhe greift nicht | Braucht Internet für die Uhrzeit; im Tab Nachtruhe steht die Gerätezeit |
-| GIF wird abgelehnt | größer als 240 × 240 → über die Web-Oberfläche hochladen, die rechnet es um |
+| GIF wird abgelehnt | größer als 240 × 240 oder fehlerhaft aufgebaut → über die Web-Oberfläche hochladen, die rechnet es um |
+| Galerie oder Update-Suche findet nichts | Handy/PC braucht Internet (im Einrichtungs-Hotspot geht es nicht), und das Repository muss öffentlich sein |
+| Animation ist als gesperrt markiert | sie hat das Gerät zweimal zum Absturz gebracht → löschen und neu hochladen |
 | Kein Serial-Log | `ARDUINO_USB_CDC_ON_BOOT=1` ist gesetzt; Serial Monitor mit 115200 Baud öffnen |
 
 ---
 
 ## 9. Technische Notizen
 
-- **Speicher (4 MB Flash):** eine gemeinsame [`partitions.csv`](partitions.csv) für PlatformIO und Arduino IDE (*Custom*): 2 × 1,375 MB Firmware (OTA-Updates) + 1,19 MB LittleFS ab `0x2D0000`. Die Firmware belegt ~1,27 MB (PlatformIO) bzw. ~1,31 MB (Arduino IDE).
+- **Speicher (4 MB Flash):** eine gemeinsame [`partitions.csv`](partitions.csv) für PlatformIO und Arduino IDE (*Custom*): 2 × 1,375 MB Firmware (OTA-Updates) + 1,19 MB LittleFS ab `0x2D0000`. Die Arduino-Firmware belegt ~1,40 von 1,44 Mio. Byte, es bleiben rund 43 KB Reserve.
 - **Uhr:** wird live gezeichnet (`src/clockface.cpp`): Zifferblatt direkt aufs Display, Uhrzeit/Datum und der laufende Hamster über zwei Sprites, die sich den GIF-Framepuffer leihen (kein zusätzlicher RAM). Schriften (geglättet, VLW) und die Hamster-Animation sind in die Firmware eingebettet und werden mit `tools/make_clock_assets.py` erzeugt.
 - **Versionskennung:** Jede Firmware enthält den Text `DIGIHAMI_FW:<Version>;`. Daran erkennt die Web-Oberfläche vor dem Update, ob die Datei passt und welche Version sie enthält.
 - **Gleicher Code für beide:** `tools/make_arduino.py` erzeugt den Arduino-Sketch aus `src/`.
 - **Wiedergabe:** AnimatedGIF im „cooked“-Modus mit 8-Bit-Framepuffer. Die fertigen Zeilen werden zu 16-Zeilen-Streifen gesammelt und per **DMA** zum Display geschoben (Doppelpuffer). Teil-Frames, Transparenz und Disposal werden korrekt behandelt.
 - **AnimatedGIF-Fehler umgangen:** In Version 2.2.0 liefert der RGB565-„cooked“-Pfad an transparenten Stellen ungültige Pixel. Die Firmware liest die Zeilen deshalb selbst aus dem Framepuffer. GIFs mit **eigener Farbpalette pro Frame** (häufig bei aus Videos erzeugten GIFs) laufen automatisch über einen zweiten Zeichenpfad, der nur deckende Pixel direkt aufs Display schreibt. Beide Pfade wurden gegen eine Referenz-Dekodierung Frame für Frame pixelgenau getestet.
-- **Web-Oberfläche:** eine einzige HTML-Datei (`web/index.html`), die beim Build gzip-komprimiert (~15 KB) in die Firmware eingebettet wird. Sie funktioniert komplett offline, auch im Einrichtungs-Hotspot. GIF-Umrechnung und LZW-Kodierung laufen im Browser.
+- **Web-Oberfläche:** eine einzige HTML-Datei (`web/index.html`), die beim Build gzip-komprimiert (~23 KB) in die Firmware eingebettet wird. Sie funktioniert offline, auch im Einrichtungs-Hotspot; nur Galerie und Update-Suche brauchen Internet. GIF-Umrechnung und LZW-Kodierung laufen im Browser.
 - **Automatischer Build:** Bei jedem Push baut eine GitHub Action ([`.github/workflows/build.yml`](.github/workflows/build.yml)) die PlatformIO-Firmware und den Arduino-Sketch. Erhöht ein Push auf `main` die Version in `src/config.h` (`HAMI_VERSION`), veröffentlicht sie automatisch das Release `v<Version>` mit den Dateien aus `binaries/`, dem Arduino-Sketch und den Release-Notizen aus `CHANGELOG.md`.
-- **REST-API** (für eigene Skripte oder Home Assistant): `GET /api/status`, `GET /api/files`, `GET|POST /api/settings`, `POST /api/play?name=…`, `POST /api/next`, `POST /api/delete?name=…`, `POST /api/upload` (multipart), `POST /api/update` (Firmware), `POST /api/identify`, `POST /api/reboot`, `POST /api/password`. Ist ein Passwort gesetzt, brauchen alle Aufrufe HTTP-Basic-Auth, z. B. `curl -u admin:PASSWORT http://digihami.local/api/status`.
+- **Galerie und Update-Suche:** Die Oberfläche liest `extras/katalog.json` (erzeugt von `tools/make_catalog.py`) und `binaries/version.json` von GitHub. Das macht der Browser, nicht das Gerät.
+- **Rückfall-Schutz:** Eine neue Firmware bestätigt sich erst, wenn sie 20 Sekunden stabil läuft. Stürzt sie vorher ab, startet der Bootloader die alte.
+- **REST-API** (für eigene Skripte oder Home Assistant): `GET /api/status`, `GET /api/files`, `GET|POST /api/settings`, `POST /api/play?name=…`, `POST /api/next`, `POST /api/delete?name=…`, `POST /api/upload` (multipart), `POST /api/update` (Firmware), `POST /api/identify`, `POST /api/reboot`, `POST /api/password`, `POST /api/clock`. Ist ein Passwort gesetzt, brauchen alle Aufrufe HTTP-Basic-Auth, z. B. `curl -u admin:PASSWORT http://digihami.local/api/status`.
 
 ---
 

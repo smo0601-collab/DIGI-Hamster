@@ -476,7 +476,7 @@ def finish(img, ov=None, wheel_aa=True):
 # --------------------------------------------------------------------------
 #  GIF-Encoder: gemeinsame Palette + Transparenz fuer unveraenderte Pixel
 # --------------------------------------------------------------------------
-def save_gif(frames, durations, name, colors=96):
+def save_gif(frames, durations, name, colors=96, vivid=False):
     path = os.path.join(OUT, name)
     # gemeinsame Palette aus einer Stichprobe der Frames
     step = max(1, len(frames) // 12)
@@ -484,8 +484,11 @@ def save_gif(frames, durations, name, colors=96):
     sheet = Image.new("RGB", (W * len(sample), W))
     for i, f in enumerate(sample):
         sheet.paste(f, (i * W, 0))
-    pal_img = sheet.quantize(colors=colors - 1, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    # vivid: auch kleine bunte Flaechen (Konfetti, Feuerwerk) behalten ihre Farbe
+    pal_img = sheet.quantize(colors=colors - 1, dither=Image.Dither.NONE,
+                             method=Image.Quantize.MAXCOVERAGE if vivid else Image.Quantize.MEDIANCUT)
     pal = pal_img.getpalette()[: (colors - 1) * 3]
+    pal += [0] * ((colors - 1) * 3 - len(pal))
     T = colors - 1                      # Transparenz-Index
     full_pal = pal + [255, 0, 255] + [0, 0, 0] * (256 - colors)
     pal_img.putpalette(full_pal)

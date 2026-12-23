@@ -107,6 +107,8 @@ jobs:
           V=${{ steps.v.outputs.version }}
           # Sicherheitscheck: die mitgelieferte Firmware muss genau diese Version sein
           grep -aq "DIGIHAMI_FW:$V;" binaries/firmware.bin || { echo "::error::binaries/firmware.bin ist nicht Version $V"; exit 1; }
+          grep -q "\"version\": \"$V\"" binaries/version.json || { echo "::error::binaries/version.json ist nicht Version $V"; exit 1; }
+          python3 tools/make_catalog.py && git diff --exit-code extras/katalog.json || { echo "::error::extras/katalog.json ist veraltet"; exit 1; }
           mkdir -p out
           cp binaries/firmware.bin         "out/DiGi-Hami-Update-v$V.bin"
           cp binaries/firmware.factory.bin "out/DiGi-Hami-Komplett-v$V.bin"

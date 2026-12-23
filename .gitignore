@@ -13,3 +13,6 @@
 
 # Arduino IDE build output
 arduino/DiGi_Hami/build/
+
+# Python
+__pycache__/

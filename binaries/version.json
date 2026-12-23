@@ -1,0 +1,10 @@
+{
+  "version": "2.4.0",
+  "notes": [
+    "Deutlich schnellere Web-Oberfläche und ruhigere Wiedergabe",
+    "Animierte GIFs werden jetzt in jedem Browser umgerechnet",
+    "Galerie mit weiteren Animationen, neu: Silvester und Geburtstag",
+    "Updates mit einem Klick, defekte Updates werden zurückgenommen",
+    "Einstellungen sichern und wiederherstellen"
+  ]
+}

@@ -3,7 +3,9 @@
 #include "config.h"
 
 Settings cfg;
-static Preferences prefs;
+
+// Jede Funktion nutzt ein eigenes Preferences-Objekt: gespeichert wird aus zwei
+// Tasks (Webserver und Animation), das NVS selbst ist dafuer abgesichert.
 
 static const char* NS = "hami";
 
@@ -35,6 +37,8 @@ void Settings::toJson(JsonObject o) const {
   n["dim"] = nightDim;
   n["gif"] = nightGif;
   o["tz"] = tz;
+  o["season"] = season;
+  o["spiMhz"] = spiMhz;
   o["txPower"] = txPower;
 }
 
@@ -53,7 +57,11 @@ static bool setStr(JsonVariantConst v, String& dst, size_t maxLen) {
   if (v.isNull() || !v.is<const char*>()) return false;
   String s = v.as<const char*>();
   s.trim();
-  if (s.length() > maxLen) s = s.substring(0, maxLen);
+  if (s.length() > maxLen) {
+    size_t n = maxLen;  // nicht mitten in einem Umlaut (UTF-8) abschneiden
+    while (n && ((uint8_t)s[n] & 0xC0) == 0x80) n--;
+    s = s.substring(0, n);
+  }
   if (s == dst) return false;
   dst = s;
   return true;
@@ -107,6 +115,17 @@ bool Settings::fromJson(JsonVariantConst o) {
     ch |= setStr(n["gif"], nightGif, MAX_NAME_LEN);
   }
   ch |= setStr(o["tz"], tz, 63);
+  if (o["season"].is<bool>() && o["season"].as<bool>() != season) {
+    season = o["season"].as<bool>();
+    ch = true;
+  }
+  if (!o["spiMhz"].isNull()) {
+    uint8_t v = o["spiMhz"].as<uint8_t>();
+    if ((v == 0 || v == 40 || v == 80) && v != spiMhz) {
+      spiMhz = v;
+      ch = true;
+    }
+  }
   if (!o["txPower"].isNull()) {
     uint8_t v = o["txPower"].as<uint8_t>();
     // erlaubte Stufen: 0 (Standard), 8,5 / 11 / 13 / 15 / 17 / 19,5 dBm
@@ -119,6 +138,7 @@ bool Settings::fromJson(JsonVariantConst o) {
 }
 
 void settingsLoad() {
+  Preferences prefs;
   prefs.begin(NS, true);
   String js = prefs.getString("cfg", "");
   cfg.wifiSsid = prefs.getString("ssid", "");
@@ -142,12 +162,14 @@ void settingsSave() {
   cfg.toJson(doc.to<JsonObject>());
   String js;
   serializeJson(doc, js);
+  Preferences prefs;
   prefs.begin(NS, false);
   prefs.putString("cfg", js);
   prefs.end();
 }
 
 void settingsSaveWifi() {
+  Preferences prefs;
   prefs.begin(NS, false);
   prefs.putString("ssid", cfg.wifiSsid);
   prefs.putString("pass", cfg.wifiPass);
@@ -155,12 +177,14 @@ void settingsSaveWifi() {
 }
 
 void settingsSaveAdmin() {
+  Preferences prefs;
   prefs.begin(NS, false);
   prefs.putString("apass", cfg.adminPass);
   prefs.end();
 }
 
 void settingsSaveOdo() {
+  Preferences prefs;
   prefs.begin(NS, false);
   prefs.putDouble("odoT", cfg.odoTotal);
   prefs.putDouble("odoD", cfg.odoToday);
@@ -169,6 +193,7 @@ void settingsSaveOdo() {
 }
 
 void settingsFactoryReset() {
+  Preferences prefs;
   prefs.begin(NS, false);
   prefs.clear();
   prefs.end();

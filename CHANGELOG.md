@@ -1,5 +1,30 @@
 # Änderungen
 
+## v2.4.0
+
+**Behoben**
+- **Web-Oberfläche war langsam:** Bei jeder Statusabfrage hat das Gerät die ganze Firmware (1,4 MB) neu geprüft und den Speicher durchgezählt. Beides wird jetzt gemerkt. Dazu: WLAN-Stromsparen aus, Seite wird nur bei Änderungen neu übertragen
+- **Animierte GIFs umrechnen ging auf dem Gerät nie:** Die dafür genutzte Browser-Funktion gibt es nur auf HTTPS-Seiten, nicht unter `http://digihami.local`. Die Oberfläche bringt jetzt einen eigenen GIF-Dekoder mit, der in jedem Browser läuft
+- GIFs mit defekten Bildmaßen werden abgelehnt, statt die Firmware zum Absturz zu bringen
+- Umlaute in Namen und Meldungen auf dem Display
+- Nachtruhe „Dimmen“ hält die Playlist nicht mehr an; Meldungen in der Nacht wecken das Display nicht dauerhaft
+- Abgebrochene Uploads und Updates: die Wiedergabe läuft danach weiter
+
+**Neu**
+- **Galerie** (*Animationen → Mehr Animationen*): weitere Hamis mit einem Tipp installieren. Neu gezeichnet: **Silvester** und **Geburtstag**
+- **Update mit einem Klick** (*System → Firmware-Update*): nach neuer Version suchen, laden und installieren
+- **Rückfall-Schutz:** Startet eine neue Firmware nicht richtig, kehrt das Gerät zur vorherigen zurück
+- **Absturz-Schutz:** Bringt eine Animation das Gerät zweimal zum Absturz, wird sie gesperrt und in der Oberfläche markiert
+- **Feiertage automatisch:** Halloween, Weihnachten und Silvester laufen in der Playlist nur zur passenden Zeit (abschaltbar)
+- **Einstellungen sichern und wiederherstellen** als Datei
+- Weiches Überblenden zwischen Animationen, Fortschrittsring auf dem Display beim Hochladen
+- BOOT-Taste zweimal drücken: Uhr zeigen
+- Display-Takt (40/80 MHz) in der Oberfläche einstellbar
+- WLAN länger als 5 Minuten weg: Hotspot geht auf, die Verbindung wird weiter versucht
+- Schutz davor, dass fremde Webseiten das Gerät steuern
+
+Update über die Web-Oberfläche mit `DiGi-Hami-Update-v2.4.0.bin` (ab v2.2.0 mit „Custom“-Partitionen). Animationen und Einstellungen bleiben erhalten.
+
 ## v2.3.0
 
 **Neu**

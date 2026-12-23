@@ -4,7 +4,7 @@
 // ============================================================================
 #pragma once
 
-#define HAMI_VERSION "2.3.0"
+#define HAMI_VERSION "2.4.0"
 
 // ---------------------------------------------------------------------------
 //  Display-Pins (identisch zu v1.0 -> bestehende Verkabelung passt)
@@ -50,6 +50,7 @@
 
 // BOOT-Taste der Super Mini (GPIO9, gegen GND). Zur Laufzeit nutzbar:
 //   kurz   = naechste Animation
+//   doppelt = Uhr zeigen
 //   2 s    = Info-Bildschirm (IP-Adresse)
 //   10 s   = WLAN-Zugangsdaten + Web-Passwort loeschen + Neustart
 #ifndef BTN_PIN
@@ -67,6 +68,7 @@
 #define DEFAULT_HOSTNAME "digihami"
 #define DEFAULT_TZ "CET-1CEST,M3.5.0,M10.5.0/3"   // Deutschland/Mitteleuropa
 #define WIFI_CONNECT_TIMEOUT_MS 15000
+#define WIFI_LOST_AP_MS (5 * 60000UL)   // so lange offline -> Einrichtungs-Hotspot oeffnen
 
 // Zugriffsschutz der Web-Oberflaeche: Benutzername ist fest "admin",
 // das Passwort wird in der Web-Oberflaeche gesetzt (System -> Zugriffsschutz).
