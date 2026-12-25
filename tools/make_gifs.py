@@ -796,6 +796,8 @@ if __name__ == "__main__":
     SCENES.update(more_scenes.MORE)
     import guest_scenes  # Katze, Dino, Dackel, Faultier & Co. (extras/)
     SCENES.update(guest_scenes.GUESTS)
+    import guest_scenes2  # Einhorn, Kuh, Roboter, Oma & Co. (extras/)
+    SCENES.update(guest_scenes2.GUESTS2)
     os.makedirs(OUT, exist_ok=True)
     which = sys.argv[1:] or list(SCENES)
     print("Erzeuge GIFs nach", os.path.normpath(OUT))

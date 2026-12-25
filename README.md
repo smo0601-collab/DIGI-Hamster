@@ -52,7 +52,7 @@ Der Hamster ist ein ESP32-C3, der GIF-Dateien aus seinem internen Speicher liest
 
 | | v1.0 | v2 |
 |---|---|---|
-| Animationen | 1 GIF (Video-Hamster) | 13 vorinstalliert (12 gezeichnet + echter Hamster), 14 weitere in der Galerie, beliebig erweiterbar |
+| Animationen | 1 GIF (Video-Hamster) | 13 vorinstalliert (12 gezeichnet + echter Hamster), 32 weitere in der Galerie, beliebig erweiterbar |
 | Bedienung | keine | Web-Oberfläche im Browser (Handy oder PC) |
 | Eigene GIFs | per USB und Neu-Flashen | GIFs, Bilder **und Handyvideos** per Drag-and-drop im Browser, automatisch auf 240 × 240 umgerechnet |
 | Wiedergabe | Endlosschleife | eine feste Animation, Playlist der Reihe nach oder zufällig, Tempo, Helligkeit, Drehung |
@@ -118,7 +118,30 @@ Ab v2.4.0 brauchst du die Dateien nicht mehr herunterzuladen: *Animationen → M
 | `toast_auf_der_flucht.gif` | Hami hat Hunger, der Toast hat Angst | 105 KB |
 | `montag_im_hamsterrad.gif` | Der ganz normale Büroalltag | 106 KB |
 
-Installieren unter *Animationen → Mehr Animationen*. Ab Werk sind ~130 KB frei, das reicht für einen Gast. Für mehrere löschst du vorher andere Animationen; die Originale holst du dir jederzeit aus der Galerie zurück. Gezeichnet werden sie von `tools/guest_scenes.py`.
+![Noch mehr Gastläufer](images/gastlaeufer_2.png)
+
+| Datei in `extras/` | Inhalt | Größe |
+|---|---|---|
+| `einhorn_galoppiert.gif` | Zieht einen Regenbogenschweif hinter sich her | 101 KB |
+| `kuh_entfuehrt.gif` | Ufo beamt eine völlig gelassene Kuh hoch: „Muh?“ | 104 KB |
+| `roboter_tanzt.gif` | Roboter unter der Discokugel, mit Equalizer auf der Brust | 93 KB |
+| `geist_erschrickt.gif` | Der Geist hat Angst vor der Maus: „Buh!“ | 87 KB |
+| `pizza_rollt.gif` | Coole Pizza mit Sonnenbrille | 105 KB |
+| `flamingo_joggt.gif` | Sehr lange Beine, sehr kleine Turnschuhe | 99 KB |
+| `krabbe_tanzt.gif` | Krabbe mit Rumbarasseln | 100 KB |
+| `schildkroete_skatet.gif` | Halfpipe mit Helm: „Huiii!“ | 109 KB |
+| `oma_rast.gif` | Rollator mit Flammen, die Katze fährt im Korb mit | 91 KB |
+| `sushi_fluechtet.gif` | Die Stäbchen sind schon da | 106 KB |
+| `klopapier_rennt.gif` | Wickelt sich rund ums Rad ab | 108 KB |
+| `kaktus_kuschelt.gif` | Kaktus trifft Luftballon. PENG! „Ups.“ | 80 KB |
+| `goldfisch_taucht.gif` | Goldfisch mit Taucherbrille und Schnorchel | 108 KB |
+| `hami_fliegt.gif` | Hami dreht Loopings im Doppeldecker | 91 KB |
+| `gehirn_joggt.gif` | Gehirnjogging mit Hanteln | 105 KB |
+| `schafe_springen.gif` | Schäfchen zählen: 1, 2, … Hä? | 55 KB |
+| `akku_verzweifelt.gif` | 1 % Akku, und das Ladekabel hängt immer knapp davor | 91 KB |
+| `affe_schaukelt.gif` | Schwingt mit Banane von der obersten Sprosse | 117 KB |
+
+Installieren unter *Animationen → Mehr Animationen*. Ab Werk sind ~130 KB frei, das reicht für einen Gast. Für mehrere löschst du vorher andere Animationen; die Originale holst du dir jederzeit aus der Galerie zurück. Gezeichnet werden sie von `tools/guest_scenes.py` und `tools/guest_scenes2.py`.
 
 ### Deinen eigenen Hamster aufs Display bringen
 

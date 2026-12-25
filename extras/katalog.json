@@ -1,5 +1,15 @@
 [
  {
+  "name": "affe_schaukelt.gif",
+  "path": "extras/affe_schaukelt.gif",
+  "size": 119343
+ },
+ {
+  "name": "akku_verzweifelt.gif",
+  "path": "extras/akku_verzweifelt.gif",
+  "size": 93346
+ },
+ {
   "name": "dackel_ohne_ende.gif",
   "path": "extras/dackel_ohne_ende.gif",
   "size": 111405
@@ -15,9 +25,39 @@
   "size": 438602
  },
  {
+  "name": "einhorn_galoppiert.gif",
+  "path": "extras/einhorn_galoppiert.gif",
+  "size": 103748
+ },
+ {
   "name": "faultier_chillt.gif",
   "path": "extras/faultier_chillt.gif",
   "size": 73764
+ },
+ {
+  "name": "flamingo_joggt.gif",
+  "path": "extras/flamingo_joggt.gif",
+  "size": 101668
+ },
+ {
+  "name": "gehirn_joggt.gif",
+  "path": "extras/gehirn_joggt.gif",
+  "size": 107757
+ },
+ {
+  "name": "geist_erschrickt.gif",
+  "path": "extras/geist_erschrickt.gif",
+  "size": 89547
+ },
+ {
+  "name": "goldfisch_taucht.gif",
+  "path": "extras/goldfisch_taucht.gif",
+  "size": 111006
+ },
+ {
+  "name": "hami_fliegt.gif",
+  "path": "extras/hami_fliegt.gif",
+  "size": 93317
  },
  {
   "name": "hami_geburtstag.gif",
@@ -35,9 +75,29 @@
   "size": 314685
  },
  {
+  "name": "kaktus_kuschelt.gif",
+  "path": "extras/kaktus_kuschelt.gif",
+  "size": 81926
+ },
+ {
   "name": "katze_jagt_laserpunkt.gif",
   "path": "extras/katze_jagt_laserpunkt.gif",
   "size": 89769
+ },
+ {
+  "name": "klopapier_rennt.gif",
+  "path": "extras/klopapier_rennt.gif",
+  "size": 110235
+ },
+ {
+  "name": "krabbe_tanzt.gif",
+  "path": "extras/krabbe_tanzt.gif",
+  "size": 102768
+ },
+ {
+  "name": "kuh_entfuehrt.gif",
+  "path": "extras/kuh_entfuehrt.gif",
+  "size": 106039
  },
  {
   "name": "montag_im_hamsterrad.gif",
@@ -45,9 +105,34 @@
   "size": 108741
  },
  {
+  "name": "oma_rast.gif",
+  "path": "extras/oma_rast.gif",
+  "size": 93608
+ },
+ {
   "name": "pinguin_rutscht.gif",
   "path": "extras/pinguin_rutscht.gif",
   "size": 121425
+ },
+ {
+  "name": "pizza_rollt.gif",
+  "path": "extras/pizza_rollt.gif",
+  "size": 107921
+ },
+ {
+  "name": "roboter_tanzt.gif",
+  "path": "extras/roboter_tanzt.gif",
+  "size": 95159
+ },
+ {
+  "name": "schafe_springen.gif",
+  "path": "extras/schafe_springen.gif",
+  "size": 56140
+ },
+ {
+  "name": "schildkroete_skatet.gif",
+  "path": "extras/schildkroete_skatet.gif",
+  "size": 111389
  },
  {
   "name": "schnecke_mit_rakete.gif",
@@ -58,6 +143,11 @@
   "name": "schoko_rennt.gif",
   "path": "extras/schoko_rennt.gif",
   "size": 75229
+ },
+ {
+  "name": "sushi_fluechtet.gif",
+  "path": "extras/sushi_fluechtet.gif",
+  "size": 108753
  },
  {
   "name": "toast_auf_der_flucht.gif",
