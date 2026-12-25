@@ -52,7 +52,7 @@ Der Hamster ist ein ESP32-C3, der GIF-Dateien aus seinem internen Speicher liest
 
 | | v1.0 | v2 |
 |---|---|---|
-| Animationen | 1 GIF (Video-Hamster) | 13 vorinstalliert (12 gezeichnet + echter Hamster), 5 weitere in der Galerie, beliebig erweiterbar |
+| Animationen | 1 GIF (Video-Hamster) | 13 vorinstalliert (12 gezeichnet + echter Hamster), 14 weitere in der Galerie, beliebig erweiterbar |
 | Bedienung | keine | Web-Oberfläche im Browser (Handy oder PC) |
 | Eigene GIFs | per USB und Neu-Flashen | GIFs, Bilder **und Handyvideos** per Drag-and-drop im Browser, automatisch auf 240 × 240 umgerechnet |
 | Wiedergabe | Endlosschleife | eine feste Animation, Playlist der Reihe nach oder zufällig, Tempo, Helligkeit, Drehung |
@@ -101,6 +101,24 @@ Sie sind ab Werk installiert (Ordner `data/gifs/`).
 - `extras/hami_geburtstag.gif`: Hami mit Torte, Kerzen und Konfetti (47 KB)
 
 Ab v2.4.0 brauchst du die Dateien nicht mehr herunterzuladen: *Animationen → Mehr Animationen* zeigt sie alle an.
+
+### Gastläufer: es muss nicht immer ein Hamster sein
+
+![Gastläufer](images/gastlaeufer.png)
+
+| Datei in `extras/` | Inhalt | Größe |
+|---|---|---|
+| `katze_jagt_laserpunkt.gif` | Der rote Punkt ist immer eine Pfote zu weit weg | 88 KB |
+| `dino_will_donut.gif` | T-Rex mit zu kurzen Ärmchen und einem Donut an der Schnur | 120 KB |
+| `dackel_ohne_ende.gif` | So lang, dass er einmal ums Rad reicht und dem eigenen Schwanz nachläuft | 109 KB |
+| `faultier_chillt.gif` | Hängt oben. „Gleich …“ – „Morgen.“ | 72 KB |
+| `waschmaschine.gif` | Schleudergang mit Socken, Herzchen-Unterhose und Quietscheente | 123 KB |
+| `pinguin_rutscht.gif` | Halfpipe auf dem Bauch | 119 KB |
+| `schnecke_mit_rakete.gif` | Endlich schnell | 118 KB |
+| `toast_auf_der_flucht.gif` | Hami hat Hunger, der Toast hat Angst | 105 KB |
+| `montag_im_hamsterrad.gif` | Der ganz normale Büroalltag | 106 KB |
+
+Installieren unter *Animationen → Mehr Animationen*. Ab Werk sind ~130 KB frei, das reicht für einen Gast. Für mehrere löschst du vorher andere Animationen; die Originale holst du dir jederzeit aus der Galerie zurück. Gezeichnet werden sie von `tools/guest_scenes.py`.
 
 ### Deinen eigenen Hamster aufs Display bringen
 

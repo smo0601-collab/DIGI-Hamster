@@ -1,8 +1,23 @@
 [
  {
+  "name": "dackel_ohne_ende.gif",
+  "path": "extras/dackel_ohne_ende.gif",
+  "size": 111405
+ },
+ {
+  "name": "dino_will_donut.gif",
+  "path": "extras/dino_will_donut.gif",
+  "size": 122880
+ },
+ {
   "name": "echter_hamster_fluessig.gif",
   "path": "extras/echter_hamster_fluessig.gif",
   "size": 438602
+ },
+ {
+  "name": "faultier_chillt.gif",
+  "path": "extras/faultier_chillt.gif",
+  "size": 73764
  },
  {
   "name": "hami_geburtstag.gif",
@@ -20,9 +35,39 @@
   "size": 314685
  },
  {
+  "name": "katze_jagt_laserpunkt.gif",
+  "path": "extras/katze_jagt_laserpunkt.gif",
+  "size": 89769
+ },
+ {
+  "name": "montag_im_hamsterrad.gif",
+  "path": "extras/montag_im_hamsterrad.gif",
+  "size": 108741
+ },
+ {
+  "name": "pinguin_rutscht.gif",
+  "path": "extras/pinguin_rutscht.gif",
+  "size": 121425
+ },
+ {
+  "name": "schnecke_mit_rakete.gif",
+  "path": "extras/schnecke_mit_rakete.gif",
+  "size": 120431
+ },
+ {
   "name": "schoko_rennt.gif",
   "path": "extras/schoko_rennt.gif",
   "size": 75229
+ },
+ {
+  "name": "toast_auf_der_flucht.gif",
+  "path": "extras/toast_auf_der_flucht.gif",
+  "size": 107873
+ },
+ {
+  "name": "waschmaschine.gif",
+  "path": "extras/waschmaschine.gif",
+  "size": 125930
  },
  {
   "name": "echter_hamster.gif",

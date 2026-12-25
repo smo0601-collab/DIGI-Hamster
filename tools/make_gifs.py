@@ -488,6 +488,18 @@ def save_gif(frames, durations, name, colors=96, vivid=False):
     pal_img = sheet.quantize(colors=colors - 1, dither=Image.Dither.NONE,
                              method=Image.Quantize.MAXCOVERAGE if vivid else Image.Quantize.MEDIANCUT)
     pal = pal_img.getpalette()[: (colors - 1) * 3]
+    if vivid == "exact":
+        # grosse Flaechen behalten exakt ihre Farbe, der Rest teilt sich die uebrigen Plaetze
+        cnt = sorted(sheet.getcolors(1 << 24), reverse=True)
+        flat = [c for n, c in cnt[:(colors - 1) * 2 // 3]]
+        near = {c: min(flat, key=lambda f: sum((a - b) ** 2 for a, b in zip(c, f))) for n, c in cnt[:4000]}
+        rest = [c for n, c in cnt[:4000] if sum((a - b) ** 2 for a, b in zip(c, near[c])) > 500]
+        if rest:
+            sw = Image.new("RGB", (len(rest), 1))
+            sw.putdata(rest)
+            q = sw.quantize(colors=colors - 1 - len(flat), method=Image.Quantize.MEDIANCUT)
+            flat += [tuple(q.getpalette()[i * 3:i * 3 + 3]) for i in range(len(q.getcolors()))]
+        pal = [v for c in flat for v in c]
     pal += [0] * ((colors - 1) * 3 - len(pal))
     T = colors - 1                      # Transparenz-Index
     full_pal = pal + [255, 0, 255] + [0, 0, 0] * (256 - colors)
@@ -782,6 +794,8 @@ if __name__ == "__main__":
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import more_scenes  # Putzen, Gaehnen, Kaffee, Hantel, Halloween, Weihnachten
     SCENES.update(more_scenes.MORE)
+    import guest_scenes  # Katze, Dino, Dackel, Faultier & Co. (extras/)
+    SCENES.update(guest_scenes.GUESTS)
     os.makedirs(OUT, exist_ok=True)
     which = sys.argv[1:] or list(SCENES)
     print("Erzeuge GIFs nach", os.path.normpath(OUT))
