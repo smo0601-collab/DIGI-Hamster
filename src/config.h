@@ -4,7 +4,7 @@
 // ============================================================================
 #pragma once
 
-#define HAMI_VERSION "2.4.0"
+#define HAMI_VERSION "2.4.1"
 
 // ---------------------------------------------------------------------------
 //  Display-Pins (identisch zu v1.0 -> bestehende Verkabelung passt)

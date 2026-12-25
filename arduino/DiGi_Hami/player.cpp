@@ -349,23 +349,37 @@ bool isRunningAnimation(const String& name) {
 
 // Feiertags-Animationen erkennt man am Dateinamen. Ohne gueltige Uhrzeit
 // werden sie uebersprungen; von Hand abspielen geht immer.
+// from..to = Saison (laeuft in der Playlist mit), day1..day2 = die Festtage
+// selbst (jede zweite Animation ist die besondere). Werte: Monat*100 + Tag
+struct Season { const char* key; uint16_t from, to, day1, day2; };
+static const Season seasons[] = {
+    {"halloween", 1015, 1101, 1031, 1031},
+    {"weihnacht", 1201, 1227, 1224, 1226}, {"xmas", 1201, 1227, 1224, 1226},
+    {"silvester", 1230, 102, 1231, 101},   {"neujahr", 1230, 102, 1231, 101},
+};
+
+static bool inDays(uint16_t from, uint16_t to) {
+  time_t now = time(nullptr);
+  if (now < 1700000000) return false;
+  struct tm t;
+  localtime_r(&now, &t);
+  uint16_t d = (t.tm_mon + 1) * 100 + t.tm_mday;
+  return from <= to ? (d >= from && d <= to) : (d >= from || d <= to);
+}
+
 bool playerSeasonOk(const String& name) {
   if (!cfg.season) return true;
-  struct Season { const char* key; uint16_t from, to; };  // Monat*100 + Tag
-  static const Season seasons[] = {
-      {"halloween", 1015, 1101}, {"weihnacht", 1201, 1227}, {"xmas", 1201, 1227},
-      {"silvester", 1230, 102},  {"neujahr", 1230, 102},
-  };
-  for (auto& s : seasons) {
-    if (name.indexOf(s.key) < 0) continue;
-    time_t now = time(nullptr);
-    if (now < 1700000000) return false;
-    struct tm t;
-    localtime_r(&now, &t);
-    uint16_t d = (t.tm_mon + 1) * 100 + t.tm_mday;
-    return s.from <= s.to ? (d >= s.from && d <= s.to) : (d >= s.from || d <= s.to);
-  }
+  for (auto& s : seasons)
+    if (name.indexOf(s.key) >= 0) return inDays(s.from, s.to);
   return true;
+}
+
+// Ist heute der Festtag zu dieser Animation?
+static bool isFestive(const String& name) {
+  if (!cfg.season) return false;
+  for (auto& s : seasons)
+    if (name.indexOf(s.key) >= 0) return inDays(s.day1, s.day2);
+  return false;
 }
 
 void playerBlockGif(const String& name) { blockedGif = name; }
@@ -495,15 +509,7 @@ static bool openGif(const String& name) {
   return true;
 }
 
-// naechste spielbare Datei nach Playlist-Regeln
-static String pickNext(const String& after, bool random) {
-  auto files = listGifs();
-  std::vector<String> pl;
-  for (auto& f : files)
-    if (cfg.inPlaylist(f.name) && playerSeasonOk(f.name) && f.name != blockedGif) pl.push_back(f.name);
-  if (pl.empty())
-    for (auto& f : files)
-      if (f.name != blockedGif) pl.push_back(f.name);  // Notfall: alles
+static String pickFrom(const std::vector<String>& pl, const String& after, bool random) {
   if (pl.empty()) return "";
   if (pl.size() == 1) return pl[0];
   if (random) {
@@ -519,6 +525,27 @@ static String pickNext(const String& after, bool random) {
   for (auto& n : pl)
     if (n > after) return n;
   return pl[0];
+}
+
+// naechste spielbare Datei nach Playlist-Regeln
+static String pickNext(const String& after, bool random) {
+  // an Festtagen abwechselnd: normale Animation, besondere, normale, ...
+  // Beide Reihen merken sich ihre Stelle, sonst finge die normale Reihe nach
+  // jeder besonderen Animation wieder an derselben Stelle an.
+  static String lastNormal, lastSpecial;
+  auto files = listGifs();
+  std::vector<String> normal, special;
+  for (auto& f : files) {
+    if (!cfg.inPlaylist(f.name) || !playerSeasonOk(f.name) || f.name == blockedGif) continue;
+    (isFestive(f.name) ? special : normal).push_back(f.name);
+  }
+  if (normal.empty() && special.empty())
+    for (auto& f : files)
+      if (f.name != blockedGif) normal.push_back(f.name);  // Notfall: alles
+  bool wasSpecial = isFestive(after);
+  (wasSpecial ? lastSpecial : lastNormal) = after;
+  if (!special.empty() && (normal.empty() || !wasSpecial)) return pickFrom(special, lastSpecial, random);
+  return pickFrom(normal, lastNormal, random);
 }
 
 static void sleepDisplay() {

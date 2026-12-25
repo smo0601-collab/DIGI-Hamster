@@ -1,5 +1,14 @@
 # Änderungen
 
+## v2.4.1
+
+**Neu**
+- **Festtage:** Am 24.–26.12. (Weihnachten), 31.12. und 1.1. (Silvester) und 31.10. (Halloween) ist jede zweite Animation der Playlist der passende besondere Hami. An den übrigen Tagen der Saison läuft er wie bisher normal in der Reihe mit
+
+Der Silvester-Hami ist nicht vorinstalliert: *Animationen → Mehr Animationen → Silvester-Hami → Installieren*.
+
+Update über die Web-Oberfläche mit *Nach Updates suchen* (ab v2.4.0) oder mit `DiGi-Hami-Update-v2.4.1.bin` (ab v2.2.0). Animationen und Einstellungen bleiben erhalten.
+
 ## v2.4.0
 
 **Behoben**
